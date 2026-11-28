@@ -7,6 +7,8 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-11-28
+
 ### Added
 
 - Weekly Dependabot PRs for the website's npm packages and GitHub Actions, a pull request
@@ -114,7 +116,8 @@ add features. Each version is also a GitHub release with the same notes.
   labeled.
 - Runs on a GCP VM behind Caddy, with a budget kill switch, egress cap and nightly backups.
 
-[Unreleased]: https://github.com/dpat0103/RUSnipeZ/compare/v3.6.0...HEAD
+[Unreleased]: https://github.com/dpat0103/RUSnipeZ/compare/v3.7.0...HEAD
+[3.7.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.3.1...v3.4.0
