@@ -13,7 +13,7 @@
 ---
 
 > **Live.** Join the [Discord server](https://discord.gg/7cuCT2jJR6) to get alerts, or browse
-> the live feed and seat history at [ru-snipez.vercel.app](https://ru-snipez.vercel.app).
+> the live feed and seat history at [rusnipez.com](https://rusnipez.com).
 > Background and decisions are in the [v3 plan](docs/v3-plan.md).
 
 ## The problem

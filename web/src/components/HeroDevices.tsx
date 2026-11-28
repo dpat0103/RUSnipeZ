@@ -48,7 +48,7 @@ export function HeroDevices({ events, now }: { events: SeatEvent[] | undefined; 
               <i />
               <i />
             </span>
-            <span className="mock-url">ru-snipez.vercel.app</span>
+            <span className="mock-url">rusnipez.com</span>
           </div>
           <div className="mock-page">
             <div className="mock-head">

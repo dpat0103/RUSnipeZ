@@ -12,6 +12,11 @@ add features. Each version is also a GitHub release with the same notes.
 - Weekly Dependabot PRs for the website's npm packages and GitHub Actions, a pull request
   template, this changelog, and pre-commit hooks that run ruff like CI does. (#34)
 
+### Changed
+
+- The website moved to [rusnipez.com](https://rusnipez.com). The bot's links and images
+  point there, and the old `ru-snipez.vercel.app` address redirects to it. (#57)
+
 ### Fixed
 
 - Queued alerts are due at the time the opening was seen, not by the database's clock, so

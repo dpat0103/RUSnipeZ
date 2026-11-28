@@ -9,7 +9,7 @@ import discord
 
 from rusnipez.soc.term import Term
 
-SITE_URL = "https://ru-snipez.vercel.app"
+SITE_URL = "https://rusnipez.com"
 
 OPEN = discord.Colour(0x23A55A)
 INFO = discord.Colour(0x5865F2)
