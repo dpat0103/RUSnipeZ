@@ -14,6 +14,8 @@ add features. Each version is also a GitHub release with the same notes.
   duplicate points at the user it joined. `/admin stats` shows the lifetime count. (#66)
 - Each user's last activity is recorded, to the hour, from bot commands and alert buttons.
   `/admin stats` shows how many people were active this week. (#67)
+- Every attempt to deliver an alert is recorded per channel in `alert_deliveries`: which
+  identity was tried, when, and whether it was sent, refused or retried. (#68)
 
 ## [3.7.0] - 2026-11-28
 

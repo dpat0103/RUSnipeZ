@@ -3,9 +3,9 @@ from __future__ import annotations
 import asyncio
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
-from rusnipez.db.models import Alert, Identity, User
+from rusnipez.db.models import Alert, AlertDelivery, Identity, User
 from rusnipez.services import watches
 from rusnipez.services.alerts import AlertJob, Delivery, Dispatcher
 from rusnipez.services.poller import TermPoller
@@ -154,3 +154,64 @@ async def test_notify_wakes_the_running_dispatcher(sessions, database_url) -> No
         assert len(notifier.sent) == 1
     finally:
         task.cancel()
+
+
+class EmailNotifier(FakeNotifier):
+    provider = "email"
+
+
+class CrashingNotifier(FakeNotifier):
+    async def send(self, job: AlertJob, subject: str) -> Delivery:
+        raise RuntimeError("boom")
+
+
+async def deliveries(sessions) -> list[AlertDelivery]:
+    async with sessions() as session:
+        return list(await session.scalars(select(AlertDelivery).order_by(AlertDelivery.id)))
+
+
+async def test_each_identity_tried_gets_a_delivery_row(sessions) -> None:
+    clock = Clock()
+    await queued(sessions, clock)
+    async with sessions.begin() as session:
+        session.add(Identity(user_id=1, provider="email", subject="abc123@rutgers.edu"))
+    notifiers = [FakeNotifier(), EmailNotifier(Delivery.REFUSED)]
+    await Dispatcher(sessions, notifiers, clock=clock).run_once()
+    rows = await deliveries(sessions)
+    assert [(r.provider, r.status, r.attempted_at, r.error) for r in rows] == [
+        ("discord", "sent", clock.now, None),
+        ("email", "refused", clock.now, None),
+    ]
+    async with sessions() as session:
+        ids = dict((await session.execute(select(Identity.provider, Identity.id))).all())
+    assert [r.identity_id for r in rows] == [ids["discord"], ids["email"]]
+    [alert] = await alerts(sessions)
+    assert alert.status == "sent"
+
+
+async def test_every_retry_is_recorded(sessions) -> None:
+    clock = Clock()
+    await queued(sessions, clock)
+    dispatcher = Dispatcher(sessions, [FakeNotifier(Delivery.RETRY)], clock=clock)
+    await dispatcher.run_once()
+    clock.advance(600)
+    await dispatcher.run_once()
+    assert [r.status for r in await deliveries(sessions)] == ["retry", "sent"]
+
+
+async def test_a_crashing_notifier_is_recorded_as_a_retry(sessions) -> None:
+    clock = Clock()
+    await queued(sessions, clock)
+    await Dispatcher(sessions, [CrashingNotifier()], clock=clock).run_once()
+    [row] = await deliveries(sessions)
+    assert (row.status, row.error) == ("retry", "crashed: RuntimeError")
+
+
+async def test_deliveries_outlive_the_identity(sessions) -> None:
+    clock = Clock()
+    await queued(sessions, clock)
+    await Dispatcher(sessions, [FakeNotifier()], clock=clock).run_once()
+    async with sessions.begin() as session:
+        await session.execute(delete(Identity))
+    [row] = await deliveries(sessions)
+    assert (row.provider, row.identity_id, row.status) == ("discord", None, "sent")

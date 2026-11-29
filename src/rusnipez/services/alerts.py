@@ -24,11 +24,11 @@ from enum import Enum
 from typing import Protocol
 
 import asyncpg
-from sqlalchemy import bindparam, text, update
+from sqlalchemy import bindparam, insert, select, text, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from rusnipez.db.models import Alert, Identity
+from rusnipez.db.models import Alert, AlertDelivery, Identity
 
 log = logging.getLogger(__name__)
 
@@ -102,6 +102,17 @@ class Delivery(Enum):
     RETRY = "retry"
     # This identity cannot receive alerts (closed DMs, deleted account).
     REFUSED = "refused"
+
+
+@dataclass(frozen=True, slots=True)
+class Outcome:
+    """What happened when one identity was tried for one alert."""
+
+    provider: str
+    subject: str
+    delivery: Delivery
+    at: datetime
+    error: str | None = None
 
 
 class Notifier(Protocol):
@@ -180,20 +191,21 @@ class Dispatcher:
 
     async def deliver(self, job: AlertJob) -> None:
         targets = [(p, s) for p, s in job.identities if p in self.notifiers]
-        outcomes: list[tuple[str, str, Delivery]] = []
+        outcomes: list[Outcome] = []
         async with self._limit:
             for provider, subject in targets:
+                error = None
                 try:
                     outcome = await self.notifiers[provider].send(job, subject)
-                except Exception:
+                except Exception as crash:
                     log.exception("alert %d via %s crashed", job.id, provider)
-                    outcome = Delivery.RETRY
-                outcomes.append((provider, subject, outcome))
+                    outcome, error = Delivery.RETRY, f"crashed: {type(crash).__name__}"
+                outcomes.append(Outcome(provider, subject, outcome, self.clock(), error))
         await self.record(job, outcomes)
 
-    async def record(self, job: AlertJob, outcomes: list[tuple[str, str, Delivery]]) -> None:
+    async def record(self, job: AlertJob, outcomes: list[Outcome]) -> None:
         now = self.clock()
-        results = {outcome for _, _, outcome in outcomes}
+        results = {outcome.delivery for outcome in outcomes}
         if Delivery.SENT in results:
             status, error, retry_at = "sent", None, None
         elif Delivery.RETRY in results and job.attempts < self.max_attempts:
@@ -212,12 +224,26 @@ class Dispatcher:
             values["next_attempt_at"] = retry_at
         async with self.sessions.begin() as session:
             await session.execute(update(Alert).where(Alert.id == job.id).values(**values))
-            for provider, subject, outcome in outcomes:
-                if outcome is not Delivery.RETRY:
+            for outcome in outcomes:
+                identity = (Identity.provider == outcome.provider) & (
+                    Identity.subject == outcome.subject
+                )
+                await session.execute(
+                    insert(AlertDelivery).values(
+                        alert_id=job.id,
+                        provider=outcome.provider,
+                        identity_id=select(Identity.id).where(identity).scalar_subquery(),
+                        status=outcome.delivery.value,
+                        attempted_at=outcome.at,
+                        error=outcome.error,
+                    )
+                )
+                if outcome.delivery is not Delivery.RETRY:
+                    refused = outcome.delivery is Delivery.REFUSED
                     await session.execute(
                         update(Identity)
-                        .where(Identity.provider == provider, Identity.subject == subject)
-                        .values(delivery_failed_at=now if outcome is Delivery.REFUSED else None)
+                        .where(identity)
+                        .values(delivery_failed_at=now if refused else None)
                     )
 
     async def run_once(self) -> int:

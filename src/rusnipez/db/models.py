@@ -214,3 +214,28 @@ class Alert(Base):
     # What the person did with it: snoozed · stopped · got_in
     action: Mapped[str | None] = mapped_column(String(8))
     acted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AlertDelivery(Base):
+    """One attempt to reach one identity with one alert. ``alerts.status`` is the
+    overall result; these rows say which channel delivered it and how fast.
+
+    Like alerts, they outlive the identity: ``provider`` stays for stats when the
+    identity is deleted."""
+
+    __tablename__ = "alert_deliveries"
+    __table_args__ = (
+        Index("ix_alert_deliveries_alert", "alert_id"),
+        Index("ix_alert_deliveries_provider", "provider", "attempted_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    alert_id: Mapped[int] = mapped_column(ForeignKey("alerts.id", ondelete="CASCADE"))
+    provider: Mapped[str] = mapped_column(String(16))
+    identity_id: Mapped[int | None] = mapped_column(
+        ForeignKey("identities.id", ondelete="SET NULL")
+    )
+    # sent · retry · refused
+    status: Mapped[str] = mapped_column(String(8))
+    attempted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    error: Mapped[str | None] = mapped_column(Text)
