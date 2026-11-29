@@ -12,8 +12,8 @@ from sqlalchemy import func, select, text
 
 from rusnipez.bot import embeds
 from rusnipez.bot.layout import apply_layout
-from rusnipez.db.models import User, Watch
-from rusnipez.services import reports, watches
+from rusnipez.db.models import Watch
+from rusnipez.services import reports, users, watches
 
 if TYPE_CHECKING:
     from rusnipez.bot.client import SnipeBot
@@ -41,7 +41,7 @@ def register(bot: SnipeBot) -> None:
         now = datetime.now(UTC)
         async with bot.sessions() as session:
             alerts = await reports.alert_stats(session, bot.settings.active_terms, now)
-            users = await session.scalar(select(func.count()).select_from(User))
+            people = await users.lifetime_users(session)
             watching = await session.scalar(select(func.count(func.distinct(Watch.user_id))))
             watch_count = await session.scalar(select(func.count()).select_from(Watch))
             failures = (
@@ -56,7 +56,7 @@ def register(bot: SnipeBot) -> None:
             ).one()
         speed = alerts["median_alert_seconds_7d"]
         embed = discord.Embed(title="RU SnipeZ admin stats", colour=embeds.INFO)
-        embed.add_field(name="Users", value=f"{users:,} ({watching:,} watching)")
+        embed.add_field(name="Users", value=f"{people:,} ever ({watching:,} watching)")
         embed.add_field(name="Watches", value=f"{watch_count:,}")
         embed.add_field(
             name="Alerts sent",

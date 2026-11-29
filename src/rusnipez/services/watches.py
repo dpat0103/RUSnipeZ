@@ -87,7 +87,9 @@ async def add_watch(
     session: AsyncSession, user: User, term: str, index: str, *, limit: int
 ) -> AddResult:
     locked = await session.scalar(select(User).where(User.id == user.id).with_for_update())
-    if locked is None or locked.banned_at is not None:
+    # A deleted or merged user has no identities left, so no entry point should
+    # reach one; refuse it anyway, like a ban.
+    if locked is None or locked.banned_at is not None or not locked.active:
         return "banned"
     if await session.scalar(
         select(Watch.id).where(Watch.user_id == user.id, Watch.term == term, Watch.index == index)

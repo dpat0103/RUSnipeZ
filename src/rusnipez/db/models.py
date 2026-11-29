@@ -118,13 +118,25 @@ class Poll(Base):
 
 class User(Base):
     """A person who watches sections. Limits and bans count per user, not per
-    identity, so one person signing in two ways still gets one watch limit."""
+    identity, so one person signing in two ways still gets one watch limit.
+
+    Rows are never deleted, so the count of people who have ever used RU SnipeZ
+    cannot drop. A deleted account loses its identities and watches and keeps
+    only this row, which holds nothing that identifies the person. When two
+    users turn out to be one person, the duplicate points at the survivor."""
 
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     banned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    merged_into_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+    @property
+    def active(self) -> bool:
+        """Neither deleted nor merged into another user."""
+        return self.deleted_at is None and self.merged_into_id is None
 
 
 class Identity(Base):

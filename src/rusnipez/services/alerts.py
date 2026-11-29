@@ -37,7 +37,7 @@ CHANNEL = "alerts"
 
 async def queue_alerts(session: AsyncSession, opening_ids: Sequence[int], now: datetime) -> int:
     """One pending alert per watcher of each opening, skipping snoozed watches
-    and banned users. Returns how many were queued.
+    and banned, deleted or merged users. Returns how many were queued.
 
     Alerts are due at ``now``, the poller's observation time, not the database's
     clock: the dispatcher compares ``next_attempt_at`` against its own clock."""
@@ -52,6 +52,8 @@ async def queue_alerts(session: AsyncSession, opening_ids: Sequence[int], now: d
               JOIN users u ON u.id = w.user_id
              WHERE o.id IN :ids
                AND u.banned_at IS NULL
+               AND u.deleted_at IS NULL
+               AND u.merged_into_id IS NULL
                AND (w.snoozed_until IS NULL OR w.snoozed_until <= :now)
             ON CONFLICT DO NOTHING
         """).bindparams(bindparam("ids", expanding=True)),
