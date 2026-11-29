@@ -132,6 +132,8 @@ class User(Base):
     banned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     merged_into_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    # When the person last did something, to the hour. For active-user counts.
+    last_active_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     @property
     def active(self) -> bool:

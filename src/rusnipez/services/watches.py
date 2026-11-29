@@ -16,6 +16,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rusnipez.db.models import Alert, Identity, Opening, Section, User, Watch
+from rusnipez.services import users
 
 AddResult = Literal["added", "duplicate", "limit", "unknown", "banned"]
 
@@ -51,13 +52,20 @@ def last_seen_open(term, index):
     )
 
 
-async def user_for(session: AsyncSession, provider: str, subject: str) -> User:
-    """The user behind an identity, created on first use."""
+async def user_for(
+    session: AsyncSession, provider: str, subject: str, *, active_at: datetime | None = None
+) -> User:
+    """The user behind an identity, created on first use.
+
+    Pass ``active_at`` when the person themself is acting, to record it as
+    their last activity. Leave it out when acting on someone else (a ban)."""
     user_id = await session.scalar(
         select(Identity.user_id).where(Identity.provider == provider, Identity.subject == subject)
     )
+    if user_id is not None and active_at is not None:
+        await users.mark_active(session, user_id, active_at)
     if user_id is None:
-        user = User()
+        user = User(last_active_at=active_at)
         session.add(user)
         await session.flush()
         # A concurrent first command from the same person may have won the race.
@@ -69,7 +77,7 @@ async def user_for(session: AsyncSession, provider: str, subject: str) -> User:
         )
         if user_id is None:
             await session.delete(user)
-            return await user_for(session, provider, subject)
+            return await user_for(session, provider, subject, active_at=active_at)
         return user
     return await session.get_one(User, user_id)
 

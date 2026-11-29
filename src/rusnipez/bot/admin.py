@@ -42,6 +42,7 @@ def register(bot: SnipeBot) -> None:
         async with bot.sessions() as session:
             alerts = await reports.alert_stats(session, bot.settings.active_terms, now)
             people = await users.lifetime_users(session)
+            active = await users.active_users(session, now - timedelta(days=7))
             watching = await session.scalar(select(func.count(func.distinct(Watch.user_id))))
             watch_count = await session.scalar(select(func.count()).select_from(Watch))
             failures = (
@@ -56,7 +57,10 @@ def register(bot: SnipeBot) -> None:
             ).one()
         speed = alerts["median_alert_seconds_7d"]
         embed = discord.Embed(title="RU SnipeZ admin stats", colour=embeds.INFO)
-        embed.add_field(name="Users", value=f"{people:,} ever ({watching:,} watching)")
+        embed.add_field(
+            name="Users",
+            value=f"{people:,} ever · {active:,} active this week ({watching:,} watching)",
+        )
         embed.add_field(name="Watches", value=f"{watch_count:,}")
         embed.add_field(
             name="Alerts sent",

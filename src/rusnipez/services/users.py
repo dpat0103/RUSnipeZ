@@ -6,12 +6,35 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rusnipez.db.models import Identity, User, Watch
+
+# Activity is recorded at most this often per user, so busy users don't cause
+# a write on every command.
+ACTIVITY_RESOLUTION = timedelta(hours=1)
+
+
+async def mark_active(session: AsyncSession, user_id: int, now: datetime) -> None:
+    """Record that a user did something, unless it was recorded within the hour."""
+    await session.execute(
+        update(User)
+        .where(
+            User.id == user_id,
+            or_(User.last_active_at.is_(None), User.last_active_at <= now - ACTIVITY_RESOLUTION),
+        )
+        .values(last_active_at=now)
+    )
+
+
+async def active_users(session: AsyncSession, since: datetime) -> int:
+    """People who did something since ``since``."""
+    return await session.scalar(
+        select(func.count()).select_from(User).where(User.last_active_at >= since)
+    )
 
 
 async def delete_user(session: AsyncSession, user_id: int, now: datetime) -> bool:

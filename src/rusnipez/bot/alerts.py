@@ -63,7 +63,9 @@ class AlertButton(
         bot = interaction.client
         now = datetime.now(UTC)
         async with bot.sessions.begin() as session:
-            user = await watches.user_for(session, "discord", str(interaction.user.id))
+            user = await watches.user_for(
+                session, "discord", str(interaction.user.id), active_at=datetime.now(UTC)
+            )
             if self.action == "snoozed":
                 done = await watches.snooze_watch(session, user.id, self.watch_id, now + SNOOZE)
             else:

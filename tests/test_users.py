@@ -5,7 +5,7 @@ from datetime import timedelta
 from sqlalchemy import func, select
 
 from rusnipez.db.models import Identity, User, Watch
-from rusnipez.services import users
+from rusnipez.services import users, watches
 from tests.conftest import T0, Clock
 from tests.test_alerts import alerts, open_after_baseline
 from tests.test_watches import add, new_user, seed_sections
@@ -99,3 +99,40 @@ async def test_signing_in_again_after_deleting_starts_a_new_user(sessions) -> No
     assert again.id != user.id
     assert again.active
     assert await lifetime(sessions) == 2
+
+
+async def last_active(sessions, user: User):
+    async with sessions() as session:
+        return (await session.get_one(User, user.id)).last_active_at
+
+
+async def act(sessions, subject: str, at) -> User:
+    async with sessions.begin() as session:
+        return await watches.user_for(session, "discord", subject, active_at=at)
+
+
+async def test_activity_is_recorded_at_most_once_an_hour(sessions) -> None:
+    user = await act(sessions, "1001", T0)
+    assert await last_active(sessions, user) == T0
+    await act(sessions, "1001", T0 + timedelta(minutes=59))
+    assert await last_active(sessions, user) == T0
+    await act(sessions, "1001", T0 + timedelta(hours=1))
+    assert await last_active(sessions, user) == T0 + timedelta(hours=1)
+
+
+async def test_looking_someone_up_without_a_time_is_not_activity(sessions) -> None:
+    # A ban looks up the target; that isn't the target doing anything.
+    user = await new_user(sessions, "1001")
+    assert await last_active(sessions, user) is None
+    await act(sessions, "1001", T0)
+    await new_user(sessions, "1001")
+    assert await last_active(sessions, user) == T0
+
+
+async def test_active_users_counts_people_active_since(sessions) -> None:
+    await act(sessions, "1001", T0)
+    await act(sessions, "1002", T0 + timedelta(days=6))
+    await new_user(sessions, "1003")
+    async with sessions() as session:
+        assert await users.active_users(session, T0 + timedelta(days=1)) == 1
+        assert await users.active_users(session, T0) == 2

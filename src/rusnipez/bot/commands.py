@@ -69,7 +69,9 @@ def register(bot: SnipeBot) -> None:
         interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
         async with bot.sessions.begin() as session:
-            user = await watches.user_for(session, "discord", str(interaction.user.id))
+            user = await watches.user_for(
+                session, "discord", str(interaction.user.id), active_at=datetime.now(UTC)
+            )
             rows = await watches.list_watches(session, user.id, terms)
         return [
             app_commands.Choice(
@@ -104,7 +106,9 @@ def register(bot: SnipeBot) -> None:
                 result, term, index = "unknown", terms[0], section.strip()[:20]
             else:
                 term, index = resolved
-                user = await watches.user_for(session, "discord", str(interaction.user.id))
+                user = await watches.user_for(
+                    session, "discord", str(interaction.user.id), active_at=datetime.now(UTC)
+                )
                 result = await watches.add_watch(
                     session, user, term, index, limit=settings.watch_limit
                 )
@@ -121,7 +125,9 @@ def register(bot: SnipeBot) -> None:
     @tree.command(name="check", description="List what you are watching.", guild=guild)
     async def check(interaction: discord.Interaction) -> None:
         async with bot.sessions.begin() as session:
-            user = await watches.user_for(session, "discord", str(interaction.user.id))
+            user = await watches.user_for(
+                session, "discord", str(interaction.user.id), active_at=datetime.now(UTC)
+            )
             rows = await watches.list_watches(session, user.id, terms)
         await interaction.response.send_message(
             embed=embeds.check_embed(rows, settings.watch_limit), ephemeral=True
@@ -132,7 +138,9 @@ def register(bot: SnipeBot) -> None:
     @app_commands.autocomplete(section=watched_choices)
     async def remove(interaction: discord.Interaction, section: str) -> None:
         async with bot.sessions.begin() as session:
-            user = await watches.user_for(session, "discord", str(interaction.user.id))
+            user = await watches.user_for(
+                session, "discord", str(interaction.user.id), active_at=datetime.now(UTC)
+            )
             resolved = await watches.resolve_section(session, terms, section)
             index = resolved[1] if resolved else section.strip()[:20]
             removed = bool(resolved) and await watches.remove_watch(session, user.id, *resolved)
@@ -143,7 +151,9 @@ def register(bot: SnipeBot) -> None:
     @tree.command(name="clear", description="Stop watching everything.", guild=guild)
     async def clear(interaction: discord.Interaction) -> None:
         async with bot.sessions.begin() as session:
-            user = await watches.user_for(session, "discord", str(interaction.user.id))
+            user = await watches.user_for(
+                session, "discord", str(interaction.user.id), active_at=datetime.now(UTC)
+            )
             count = len(await watches.list_watches(session, user.id, terms))
         embed = embeds.clear_prompt_embed(count)
         if count == 0:
