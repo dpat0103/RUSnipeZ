@@ -7,15 +7,20 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-11-29
+
+### Added
+
+- Each user's last activity is recorded, to the hour, from bot commands and alert buttons.
+  `/admin stats` shows how many people were active this week. (#67)
+- Every attempt to deliver an alert is recorded per channel in `alert_deliveries`: which
+  identity was tried, when, and whether it was sent, refused or retried. (#68)
+
 ### Changed
 
 - User rows are never deleted, so the count of people who have used RU SnipeZ can only grow.
   Deleting an account removes its identities and watches and keeps the bare row; a merged
   duplicate points at the user it joined. `/admin stats` shows the lifetime count. (#66)
-- Each user's last activity is recorded, to the hour, from bot commands and alert buttons.
-  `/admin stats` shows how many people were active this week. (#67)
-- Every attempt to deliver an alert is recorded per channel in `alert_deliveries`: which
-  identity was tried, when, and whether it was sent, refused or retried. (#68)
 
 ## [3.7.0] - 2026-11-28
 
@@ -126,7 +131,8 @@ add features. Each version is also a GitHub release with the same notes.
   labeled.
 - Runs on a GCP VM behind Caddy, with a budget kill switch, egress cap and nightly backups.
 
-[Unreleased]: https://github.com/dpat0103/RUSnipeZ/compare/v3.7.0...HEAD
+[Unreleased]: https://github.com/dpat0103/RUSnipeZ/compare/v3.8.0...HEAD
+[3.8.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.7.0...v3.8.0
 [3.7.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.4.0...v3.5.0
