@@ -7,11 +7,13 @@ import { CAMPUSES } from "../lib/config";
 import { useTerm } from "../lib/hooks";
 import { DemoContext, type DemoApi } from "./context";
 import {
+  loadHidden,
   loadState,
   newlyOpened,
   parseCommand,
   reducer,
   sameWatch,
+  saveHidden,
   saveState,
   snipeResult,
   watchFrom,
@@ -26,8 +28,10 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const { term, info } = useTerm();
   const [state, dispatch] = useReducer(reducer, undefined, loadState);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [hidden, setHidden] = useState(loadHidden);
 
   useEffect(() => saveState(state), [state]);
+  useEffect(() => saveHidden(hidden), [hidden]);
 
   // Live status for every term with a watch, from the same cache the pages use.
   const watchedTerms = useMemo(() => [...new Set(state.watches.map((w) => w.term))], [state.watches]);
@@ -87,7 +91,9 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         openNow: isOpen(watch),
         count: state.watches.length + (result === "added" ? 1 : 0),
       });
+      // Snipe answers in the preview, so bring it back if it was hidden.
       setPanelOpen(true);
+      setHidden(false);
     };
 
     const remove = (index: string, watchTerm = term) => {
@@ -198,6 +204,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       term,
       panelOpen,
       setPanelOpen,
+      hidden,
+      setHidden,
       isOpen,
       isWatched: (index: string) => state.watches.some((w) => term !== undefined && sameWatch(w, { term, index })),
       snipe,
@@ -226,7 +234,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       },
       reset: () => dispatch({ type: "reset" }),
     };
-  }, [state, term, info, panelOpen, isOpen, post, catalogs, client]);
+  }, [state, term, info, panelOpen, hidden, isOpen, post, catalogs, client]);
 
   return <DemoContext.Provider value={api}>{children}</DemoContext.Provider>;
 }

@@ -528,6 +528,40 @@ describe("discord preview", () => {
     renderAt("/search");
     expect(await within(snipeList()).findByText("0/15")).toBeInTheDocument();
   });
+
+  it("can be hidden on wide screens, remembers that, and comes back", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(min-width: 1100px)" }));
+    const layout = () => screen.getByRole("search").closest(".search-layout");
+    const user = userEvent.setup();
+    try {
+      const first = renderAt("/search");
+      await screen.findByText("1 course · 2 sections · 1 open");
+      expect(layout()).not.toHaveAttribute("data-preview");
+
+      await user.click(within(panel()).getByRole("button", { name: "Hide" }));
+      expect(layout()).toHaveAttribute("data-preview", "hidden");
+      expect(panel()).toHaveAttribute("data-hidden");
+      first.unmount();
+
+      // The choice outlives the tab, unlike the demo itself.
+      sessionStorage.clear();
+      const second = renderAt("/search");
+      await screen.findByText("1 course · 2 sections · 1 open");
+      expect(layout()).toHaveAttribute("data-preview", "hidden");
+      await user.click(screen.getByRole("button", { name: "Show the Discord preview" }));
+      expect(layout()).not.toHaveAttribute("data-preview");
+      second.unmount();
+
+      // Sniping answers in the preview, so it brings the preview back too.
+      localStorage.setItem("rusnipez.discord-preview.hidden", "1");
+      renderAt("/search");
+      await user.click(await screen.findByRole("button", { name: /Sec 42/ }));
+      await user.click(screen.getByRole("button", { name: "Snipe this section" }));
+      expect(layout()).not.toHaveAttribute("data-preview");
+    } finally {
+      localStorage.clear();
+    }
+  });
 });
 
 describe("routing", () => {

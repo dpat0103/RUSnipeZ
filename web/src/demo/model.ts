@@ -222,3 +222,24 @@ export function saveState(state: DemoState): void {
     // Storage blocked or full: the preview still works for this page view.
   }
 }
+
+// Hiding the preview is a lasting preference, unlike the demo itself, so it
+// lives in localStorage and survives closing the tab.
+const HIDDEN_KEY = "rusnipez.discord-preview.hidden";
+
+export function loadHidden(): boolean {
+  try {
+    return localStorage.getItem(HIDDEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveHidden(hidden: boolean): void {
+  try {
+    if (hidden) localStorage.setItem(HIDDEN_KEY, "1");
+    else localStorage.removeItem(HIDDEN_KEY);
+  } catch {
+    // Storage blocked: the choice lasts for this page view only.
+  }
+}

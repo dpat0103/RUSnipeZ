@@ -5,6 +5,8 @@ import { DiscordMessage } from "./DiscordMessage";
 import { WATCH_LIMIT } from "./model";
 
 const QUICK = ["/check", "/status", "/help", "/clear"];
+/** Matches the side-panel breakpoint in styles.css. */
+const WIDE = "(min-width: 1100px)";
 
 /** The snipe list and bot conversation: what the Discord bot would show. */
 export function DiscordPanel() {
@@ -26,18 +28,37 @@ export function DiscordPanel() {
     setDraft("");
   };
 
+  // Wide screens show the preview as a side panel the visitor can hide;
+  // narrow screens show it as a drawer behind this button.
+  const show = () => {
+    if (window.matchMedia?.(WIDE).matches) demo.setHidden(false);
+    else demo.setPanelOpen(true);
+  };
+
   return (
     <>
-      <button className="demo-fab" onClick={() => demo.setPanelOpen(true)} aria-label="Open the Discord preview">
+      <button className="demo-fab" onClick={show} aria-label="Show the Discord preview">
         Discord preview{watches.length ? ` · ${watches.length}` : ""}
       </button>
 
-      <aside className="demo" data-open={demo.panelOpen || undefined} aria-label="Discord preview">
+      <aside
+        className="demo"
+        data-open={demo.panelOpen || undefined}
+        data-hidden={demo.hidden || undefined}
+        aria-label="Discord preview"
+      >
         <header className="demo-head">
           <div>
             <h2>Discord preview</h2>
             <p>Try the bot&apos;s commands. Resets when you close this tab.</p>
           </div>
+          <button
+            className="demo-hide"
+            onClick={() => demo.setHidden(true)}
+            title="Hide the preview and widen the search results"
+          >
+            Hide
+          </button>
           <button className="icon-button demo-close" onClick={() => demo.setPanelOpen(false)} aria-label="Close">
             ×
           </button>

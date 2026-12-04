@@ -6,6 +6,7 @@ import { CourseCard } from "../components/CourseCard";
 import { UnlistedSection } from "../components/UnlistedSection";
 import { TagGuide } from "../components/Glossary";
 import { Pagination } from "../components/Pagination";
+import { useDemo } from "../demo/context";
 import { DiscordPanel } from "../demo/DiscordPanel";
 import { CAMPUSES, CAMPUS_NAMES, DAYS } from "../lib/config";
 import { dayNames, formatCount, plural } from "../lib/format";
@@ -72,6 +73,7 @@ export function SearchPage() {
   const open = useOpenSections(term);
   const history = useHistory(term);
   const now = useNow(30_000);
+  const demo = useDemo();
 
   const [moreOpen, setMoreOpen] = useState(() => MORE.some((key) => params.has(key)));
   const [guideOpen, setGuideOpen] = useState(false);
@@ -174,7 +176,7 @@ export function SearchPage() {
         </p>
       </section>
 
-      <div className="search-layout">
+      <div className="search-layout" data-preview={demo.hidden ? "hidden" : undefined}>
         <div className="search-main">
           <div className="filter-card" role="search">
             <div className="filter-top">

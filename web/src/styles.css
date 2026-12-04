@@ -2077,6 +2077,17 @@ a.index:hover {
   .search-layout {
     grid-template-columns: minmax(0, 1fr) 380px;
   }
+
+  /* Preview hidden: one centered column at the usual page width. */
+  .app:has(.search-layout[data-preview="hidden"]) .header-inner,
+  .app:has(.search-layout[data-preview="hidden"]) .footer,
+  .main:has(.search-layout[data-preview="hidden"]) {
+    max-width: var(--page);
+  }
+
+  .search-layout[data-preview="hidden"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .badge-watch {
@@ -2114,12 +2125,22 @@ a.index:hover {
   }
 
   .demo-fab,
-  .demo-close {
+  .demo-close,
+  .demo[data-hidden] {
     display: none;
+  }
+
+  /* Hidden: the floating button brings it back. */
+  .search-layout[data-preview="hidden"] .demo-fab {
+    display: block;
   }
 }
 
 @media (max-width: 1099px) {
+  .demo-hide {
+    display: none;
+  }
+
   .demo {
     position: fixed;
     inset: 56px 0 0;
@@ -2177,6 +2198,24 @@ a.index:hover {
 
 .demo-close {
   color: var(--dc-muted);
+}
+
+.demo-hide {
+  flex: none;
+  padding: 5px 10px;
+  border: 1px solid var(--dc-deep);
+  border-radius: 6px;
+  background: var(--dc-bg);
+  color: var(--dc-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.demo-hide:hover {
+  color: var(--dc-strong);
+  border-color: var(--dc-muted);
 }
 
 .demo-list {

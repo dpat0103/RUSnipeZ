@@ -6,6 +6,9 @@ export interface DemoApi {
   term: string | undefined;
   panelOpen: boolean;
   setPanelOpen: (open: boolean) => void;
+  /** Wide screens: the visitor chose to hide the side panel. Remembered across visits. */
+  hidden: boolean;
+  setHidden: (hidden: boolean) => void;
   isOpen: (watch: { term: string; index: string }) => boolean | null;
   isWatched: (index: string) => boolean;
   snipe: (watch: Watch) => void;

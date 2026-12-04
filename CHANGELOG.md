@@ -7,6 +7,12 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+### Added
+
+- The Discord preview on the search page can be hidden on wide screens. The search results
+  then take one centered column, the choice is remembered across visits, and a button in the
+  corner (or sniping a section) brings the preview back. (#95)
+
 ### Fixed
 
 - The service pins `opentelemetry-api` below 1.46: FastAPI 0.165 fails every API request with
