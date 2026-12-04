@@ -12,6 +12,9 @@ add features. Each version is also a GitHub release with the same notes.
 - The Discord preview on the search page can be hidden on wide screens. The search results
   then take one centered column, the choice is remembered across visits, and a button in the
   corner (or sniping a section) brings the preview back. (#95)
+- Hourly check totals per term (checks, held and failed checks, minutes covered, changes
+  applied) are kept in `poll_hours` after the 14-day poll log is pruned, so weekly and
+  monthly service metrics have history to draw on. Migration `0008`. (#103)
 
 ### Fixed
 

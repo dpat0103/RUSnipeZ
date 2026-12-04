@@ -39,6 +39,14 @@ in the aggregate API for existing consumers.
   are pruned. Migration `0004` backfills from the earliest surviving accepted poll or
   opening evidence. A pruned empty baseline cannot be reconstructed exactly; the
   migration uses available evidence and subsequent tracking starts are retained exactly.
+- `poll_hours` keeps per-term totals for each UTC hour after the poll log is pruned
+  (`poll_log_retention_days`, 14): checks (`ok` + `held`, the same rule as Checks in
+  24 hours), held, errors, minutes with a successful check, and changes applied by `ok`
+  polls. The prune job writes them in the same transaction, just before deleting, and
+  prunes only whole hours, so no poll is deleted before its hour is recorded. Hours older
+  than retention are never recomputed from the one poll per term that pruning keeps.
+  Hourly rows let longer views sum days in America/New_York as well as UTC. History
+  starts with the polls still on hand when migration `0008` is deployed.
 - Latest changes already filter and join on term and index together. Tie ordering is
   deterministic. All older dates and timestamp tooltips use America/New_York with EST/EDT.
 - Feed time and index columns size to their contents on desktop; mobile uses separate

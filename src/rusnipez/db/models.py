@@ -239,3 +239,26 @@ class AlertDelivery(Base):
     status: Mapped[str] = mapped_column(String(8))
     attempted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     error: Mapped[str | None] = mapped_column(Text)
+
+
+class PollHour(Base):
+    """Totals from ``polls`` for one term and one UTC hour, kept for good.
+
+    The poll log is pruned after a couple of weeks; these rows are written in
+    the same transaction before pruning, so long-range service metrics (checks,
+    uptime, held and failed checks) survive it. Hours rather than days, so any
+    local day can be summed from them later."""
+
+    __tablename__ = "poll_hours"
+
+    term: Mapped[str] = mapped_column(ForeignKey("terms.code"), primary_key=True)
+    hour: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    # Successful checks: ok plus held, the same rule as checks_24h.
+    checks: Mapped[int] = mapped_column(Integer)
+    held: Mapped[int] = mapped_column(Integer)
+    errors: Mapped[int] = mapped_column(Integer)
+    # Minutes with at least one successful check, for uptime.
+    covered_minutes: Mapped[int] = mapped_column(Integer)
+    # Changes applied by ok polls; a held poll's changes are not applied.
+    opened: Mapped[int] = mapped_column(Integer)
+    closed: Mapped[int] = mapped_column(Integer)

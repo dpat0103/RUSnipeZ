@@ -5,14 +5,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from rusnipez.services.alerts import drop_orphaned
 from rusnipez.services.catalog import count_unlisted_open, ensure_terms, sync_catalog
 from rusnipez.services.poller import TermPoller
-from rusnipez.services.reports import prune_polls
+from rusnipez.services.reports import roll_up_and_prune
 from rusnipez.services.watches import prune_inactive_watches
 from rusnipez.settings import CATALOGS, Settings
 from rusnipez.soc.client import SocClient, SocError
@@ -50,9 +50,7 @@ async def prune_loop(
     while True:
         try:
             async with sessions.begin() as session:
-                removed = await prune_polls(
-                    session, datetime.now(UTC) - timedelta(days=retention_days)
-                )
+                removed = await roll_up_and_prune(session, datetime.now(UTC), retention_days)
                 ended = await prune_inactive_watches(session, active_terms)
                 await drop_orphaned(session)
             if removed:

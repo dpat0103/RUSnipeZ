@@ -9,7 +9,7 @@ tracking began never count as openings.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import bindparam, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -358,6 +358,57 @@ async def alert_stats(session: AsyncSession, terms: list[str], now: datetime) ->
         ),
         "got_in_total": row.got_in_total,
     }
+
+
+def hour_floor(moment: datetime) -> datetime:
+    return moment.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+
+
+async def roll_up_polls(session: AsyncSession, *, final_from: datetime, until: datetime) -> int:
+    """Write ``poll_hours`` for every complete hour before ``until``.
+
+    Hours from ``final_from`` on still have all their polls, so they are
+    recomputed. Older hours have been pruned, leaving at most each term's last
+    successful poll, so they are only filled in when missing and never
+    overwritten with that partial count. Both bounds must fall on the hour."""
+    result = await session.execute(
+        text("""
+            INSERT INTO poll_hours AS h
+                   (term, hour, checks, held, errors, covered_minutes, opened, closed)
+            SELECT term,
+                   date_trunc('hour', finished_at, 'UTC'),
+                   count(*) FILTER (WHERE status <> 'error'),
+                   count(*) FILTER (WHERE status = 'held'),
+                   count(*) FILTER (WHERE status = 'error'),
+                   count(DISTINCT date_trunc('minute', finished_at, 'UTC'))
+                       FILTER (WHERE status <> 'error'),
+                   coalesce(sum(opened) FILTER (WHERE status = 'ok'), 0),
+                   coalesce(sum(closed) FILTER (WHERE status = 'ok'), 0)
+              FROM polls
+             WHERE finished_at < :until
+             GROUP BY term, date_trunc('hour', finished_at, 'UTC')
+            ON CONFLICT (term, hour) DO UPDATE
+               SET checks = excluded.checks,
+                   held = excluded.held,
+                   errors = excluded.errors,
+                   covered_minutes = excluded.covered_minutes,
+                   opened = excluded.opened,
+                   closed = excluded.closed
+             WHERE h.hour >= :final_from
+        """),
+        {"final_from": final_from, "until": until},
+    )
+    return result.rowcount
+
+
+async def roll_up_and_prune(session: AsyncSession, now: datetime, retention_days: int) -> int:
+    """Record hourly totals, then delete polls older than the retention period.
+
+    One transaction, and the cutoff falls on the hour, so a poll is only ever
+    deleted together with the rest of its hour, after that hour was recorded."""
+    cutoff = hour_floor(now - timedelta(days=retention_days))
+    await roll_up_polls(session, final_from=cutoff, until=hour_floor(now))
+    return await prune_polls(session, cutoff)
 
 
 async def prune_polls(session: AsyncSession, before: datetime) -> int:
