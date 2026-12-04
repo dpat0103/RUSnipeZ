@@ -8,6 +8,9 @@ dependencies = [
     "discord.py>=2.7",
     "asyncpg>=0.30",
     "fastapi>=0.115",
+    # FastAPI 0.165 calls opentelemetry's get_logger the pre-1.46 way and fails every
+    # request on 1.46. Drop this cap once a FastAPI release supports 1.46 (#97).
+    "opentelemetry-api<1.46",
     "httpx>=0.27",
     "pydantic>=2.9",
     "pydantic-settings>=2.7",

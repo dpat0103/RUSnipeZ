@@ -7,6 +7,11 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- The service pins `opentelemetry-api` below 1.46: FastAPI 0.165 fails every API request with
+  1.46, so a fresh install or Docker build would ship a broken API. (#97)
+
 ## [3.8.0] - 2026-11-29
 
 ### Added
