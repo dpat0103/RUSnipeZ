@@ -7,6 +7,8 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+## [3.9.0] - 2026-12-04
+
 ### Added
 
 - The Discord preview on the search page can be hidden on wide screens. The search results
@@ -145,7 +147,8 @@ add features. Each version is also a GitHub release with the same notes.
   labeled.
 - Runs on a GCP VM behind Caddy, with a budget kill switch, egress cap and nightly backups.
 
-[Unreleased]: https://github.com/dpat0103/RUSnipeZ/compare/v3.8.0...HEAD
+[Unreleased]: https://github.com/dpat0103/RUSnipeZ/compare/v3.9.0...HEAD
+[3.9.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.7.0...v3.8.0
 [3.7.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.5.0...v3.6.0
