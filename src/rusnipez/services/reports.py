@@ -247,7 +247,9 @@ async def service_stats(
     )
     in_terms = bindparam("terms", expanding=True)
     sections_tracked = await session.scalar(
-        select(func.count()).select_from(Section).where(Section.term.in_(terms))
+        select(func.count())
+        .select_from(Section)
+        .where(Section.term.in_(terms), Section.removed_at.is_(None))
     )
     openings = (
         await session.execute(

@@ -147,6 +147,7 @@ async def section(
         "section_number": info.section_number if info else None,
         "instructors": info.instructors if info else None,
         "campus": info.campus if info else None,
+        "removed_at": info.removed_at if info else None,
         **history,
     }
 

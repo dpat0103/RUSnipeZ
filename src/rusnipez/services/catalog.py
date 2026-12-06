@@ -14,8 +14,8 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import delete, func, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import all_, bindparam, func, select, update
+from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from rusnipez.catalog.build import build_payload
@@ -113,9 +113,6 @@ async def store_catalog(
             for course in courses
             for section in course["sections"]
         }
-        await session.execute(
-            delete(Section).where(Section.term == term.code, Section.campus == campus)
-        )
         if rows:
             statement = insert(Section)
             await session.execute(
@@ -131,10 +128,24 @@ async def store_catalog(
                             "instructors",
                             "spn",
                         )
-                    },
+                    }
+                    | {"removed_at": None},
                 ),
                 list(rows.values()),
             )
+        # A section this catalog no longer lists is kept, so its past openings keep
+        # their names, and marked removed. It is listed again if Rutgers brings it back.
+        listed = bindparam("listed", list(rows), type_=ARRAY(Section.index.type))
+        await session.execute(
+            update(Section)
+            .where(
+                Section.term == term.code,
+                Section.campus == campus,
+                Section.removed_at.is_(None),
+                Section.index != all_(listed),
+            )
+            .values(removed_at=func.now())
+        )
     return SyncResult("updated", counts["sections"])
 
 
@@ -168,7 +179,12 @@ async def count_unlisted_open(session: AsyncSession, term: str) -> int:
     return await session.scalar(
         select(func.count())
         .select_from(Opening)
-        .outerjoin(Section, (Section.term == Opening.term) & (Section.index == Opening.index))
+        .outerjoin(
+            Section,
+            (Section.term == Opening.term)
+            & (Section.index == Opening.index)
+            & Section.removed_at.is_(None),
+        )
         .where(Opening.term == term, Opening.closed_at.is_(None), Section.index.is_(None))
     )
 

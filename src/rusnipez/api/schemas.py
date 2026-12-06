@@ -87,6 +87,8 @@ class SectionHistory(Model):
     section_number: str | None
     instructors: str | None
     campus: str | None
+    # When Rutgers stopped listing the section; null while it is listed.
+    removed_at: datetime | None
     open_now: bool
     open_since: datetime | None
     last_opened_at: datetime | None

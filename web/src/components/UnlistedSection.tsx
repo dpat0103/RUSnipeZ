@@ -5,13 +5,32 @@ import { dateTime } from "../lib/format";
 
 /**
  * An index the search found no course for. Rutgers can mark a section open
- * before it lists the section publicly, so say what is known about its seats.
+ * before it lists the section publicly, or stop listing one it cancelled, so
+ * say what is known about it.
  */
 export function UnlistedSection({ term, index }: { term: string; index: string }) {
   const section = useSection(term, index);
   const h = section.data;
 
   if (section.isPending) return null;
+  // Checked before campus: a removed section still has one, and linking to its
+  // campus would only bring the search back here.
+  if (h?.removedAt) {
+    return (
+      <div className="unlisted" role="status">
+        <strong>Index {index} is no longer in Rutgers&apos; public schedule</strong>
+        <p>
+          It was {h.courseCode} {h.courseTitle}, section {h.sectionNumber}. Rutgers dropped it from the
+          schedule by {dateTime(h.removedAt)}, usually because the section was cancelled.
+          {h.openNow
+            ? " Rutgers still marks it open."
+            : h.lastSeenOpenAt
+              ? ` It was last seen open ${dateTime(h.lastSeenOpenAt)}.`
+              : ""}
+        </p>
+      </div>
+    );
+  }
   if (h?.campus) {
     const params = new URLSearchParams({ q: index, term });
     if (h.campus !== "NB") params.set("campus", h.campus);

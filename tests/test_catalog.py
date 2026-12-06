@@ -55,12 +55,42 @@ async def test_unchanged_catalog_keeps_its_etag_and_timestamp(sessions) -> None:
     assert (after.etag, after.generated_at) == (before.etag, before.generated_at)
 
 
-async def test_changed_catalog_replaces_sections(sessions) -> None:
+async def test_changed_catalog_keeps_dropped_sections_marked_removed(sessions) -> None:
     await store_catalog(sessions, SPRING, "NB", COURSES)
     await store_catalog(sessions, SPRING, "NB", COURSES[:1])
     async with sessions() as session:
-        indexes = list(await session.scalars(select(Section.index).order_by(Section.index)))
-    assert indexes == ["10001", "10002"]
+        rows = list(await session.scalars(select(Section).order_by(Section.index)))
+    assert [(s.index, s.removed_at is None) for s in rows] == [
+        ("10001", True),
+        ("10002", True),
+        ("10003", False),
+    ]
+    assert rows[2].course_title == "COLLEGE WRITING"
+
+
+async def test_removed_section_is_listed_again_when_rutgers_brings_it_back(sessions) -> None:
+    await store_catalog(sessions, SPRING, "NB", COURSES)
+    await store_catalog(sessions, SPRING, "NB", COURSES[:1])
+    async with sessions() as session:
+        removed_at = (await session.get(Section, ("12027", "10003"))).removed_at
+    # Still gone on the next sync: the original removal time is kept.
+    renamed = [course("01:198:111", "INTRO TO COMPUTER SCI", ("10001", "01"), ("10002", "02"))]
+    await store_catalog(sessions, SPRING, "NB", renamed)
+    async with sessions() as session:
+        assert (await session.get(Section, ("12027", "10003"))).removed_at == removed_at
+    await store_catalog(sessions, SPRING, "NB", COURSES)
+    async with sessions() as session:
+        assert (await session.get(Section, ("12027", "10003"))).removed_at is None
+
+
+async def test_a_campus_sync_only_marks_its_own_sections_removed(sessions) -> None:
+    await store_catalog(sessions, SPRING, "NB", COURSES[:1])
+    await store_catalog(sessions, SPRING, "NK", COURSES[1:])
+    await store_catalog(sessions, SPRING, "NB", [course("01:198:111", "INTRO", ("10001", "01"))])
+    async with sessions() as session:
+        removed = dict((await session.execute(select(Section.index, Section.removed_at))).all())
+    assert removed["10001"] is None and removed["10003"] is None
+    assert removed["10002"] is not None
 
 
 async def test_truncated_rebuild_is_rejected(sessions) -> None:
@@ -158,3 +188,14 @@ async def test_unlisted_open_sections_are_counted(sessions) -> None:
     async with sessions() as session:
         # 10001 is in the catalog and 26191 has closed again.
         assert await count_unlisted_open(session, "12027") == 2
+
+
+async def test_an_open_section_dropped_from_the_catalog_counts_as_unlisted(sessions) -> None:
+    await store_catalog(sessions, SPRING, "NB", COURSES)
+    async with sessions.begin() as session:
+        session.add(Opening(term="12027", index="10003", opened_at=T0))
+    async with sessions() as session:
+        assert await count_unlisted_open(session, "12027") == 0
+    await store_catalog(sessions, SPRING, "NB", COURSES[:1])
+    async with sessions() as session:
+        assert await count_unlisted_open(session, "12027") == 1

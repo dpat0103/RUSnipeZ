@@ -143,6 +143,7 @@ const section: SectionHistory = {
   sectionNumber: "42",
   instructors: "AMIEL, DAVID",
   campus: "NB",
+  removedAt: null,
   openNow: false,
   openSince: null,
   lastOpenedAt: "2026-11-16T13:05:00Z",
@@ -171,6 +172,10 @@ const ROUTES: [RegExp, () => unknown][] = [
   [
     /\/api\/v1\/terms\/12027\/sections\/26188$/,
     () => ({ ...section, index: "26188", courseCode: null, courseTitle: null, sectionNumber: null, instructors: null, campus: null }),
+  ],
+  [
+    /\/api\/v1\/terms\/12027\/sections\/25699$/,
+    () => ({ ...section, index: "25699", sectionNumber: "90", removedAt: "2026-11-14T16:00:00Z", lastSeenOpenAt: "2026-11-13T15:00:00Z" }),
   ],
   [/\/api\/v1\/terms\/12027\/catalogs\/NB$/, () => catalogBody],
 ];
@@ -289,6 +294,14 @@ describe("sections Rutgers has not listed", () => {
     renderAt("/search?q=26188");
     expect(await screen.findByText("Index 26188 is not in Rutgers' public schedule")).toBeInTheDocument();
     expect(screen.getByText(/Rutgers marks new sections open before listing them/)).toBeInTheDocument();
+  });
+
+  it("say when Rutgers dropped a section, instead of pointing back to its own campus", async () => {
+    renderAt("/search?q=25699");
+    expect(await screen.findByText("Index 25699 is no longer in Rutgers' public schedule")).toBeInTheDocument();
+    expect(screen.getByText(/It was 01:198:121 INTRODUCTION TO COMPUTER SCIENCE, section 90\. Rutgers dropped it/)).toBeInTheDocument();
+    expect(screen.getByText(/last seen open Nov 13/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Show it on that campus" })).not.toBeInTheDocument();
   });
 });
 

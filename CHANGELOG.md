@@ -19,6 +19,13 @@ add features. Each version is also a GitHub release with the same notes.
   "30 s between checks", twice what the Live page shows. It now shows the same per-term
   figure as the Live page, labeled "per term", and no longer falls back to a figure that
   assumed two terms. The Live page's checks tile and notes say the count is for this term. (#102)
+- A section Rutgers stops listing (usually a cancellation) keeps its course code, title and
+  section number in the latest-changes feed, `#live-openings`, alerts, `/lastopen` and the
+  section's history, instead of losing them at the next catalog sync. Catalog sync now marks
+  such sections `removed_at` rather than deleting them; they no longer count as tracked or
+  show in `/snipe` and `/course`, and come back if Rutgers lists them again. Searching a
+  removed index on the website says when Rutgers dropped it. Migration `0009`. Sections
+  deleted before this release can't be restored. (#60)
 
 ## [3.9.0] - 2026-12-04
 

@@ -7,11 +7,12 @@ from sqlalchemy import insert
 
 from rusnipez.api import routes
 from rusnipez.db.models import Opening, Poll
+from rusnipez.services import watches
 from rusnipez.services.catalog import store_catalog
 from rusnipez.services.poller import TermPoller
 from rusnipez.settings import Settings
 from rusnipez.soc.term import Term
-from tests.conftest import T0, Clock, FakeSoc, course
+from tests.conftest import T0, TERMS, Clock, FakeSoc, course
 
 SPRING = Term.parse("12027")
 COURSES = [
@@ -327,3 +328,38 @@ async def test_prune_keeps_latest_successful_poll(sessions) -> None:
         )
         removed = await prune_polls(session, datetime(2026, 2, 1, tzinfo=UTC))
     assert removed == 2
+
+
+async def test_a_section_dropped_from_the_catalog_keeps_its_history(api, sessions) -> None:
+    # 10002 opened and closed, then Rutgers stopped listing it (a cancellation).
+    await seed(sessions)
+    remaining = [
+        course("01:198:111", "INTRO COMPUTER SCI", ("10001", "01")),
+        course("01:355:101", "COLLEGE WRITING", ("10003", "01")),
+    ]
+    await store_catalog(sessions, SPRING, "NB", remaining)
+
+    events = (await api.get("/api/v1/terms/12027/events")).json()["events"]
+    dropped = [e for e in events if e["index"] == "10002"]
+    assert dropped and all(e["courseTitle"] for e in dropped)
+
+    section = (await api.get("/api/v1/terms/12027/sections/10002")).json()
+    assert section["courseCode"] is not None and section["removedAt"] is not None
+    assert (await api.get("/api/v1/terms/12027/sections/10001")).json()["removedAt"] is None
+
+    assert (await api.get("/api/v1/terms/12027/stats")).json()["sectionsTracked"] == 2
+
+    async with sessions() as session:
+        assert "10002" not in [m.index for m in await watches.find_sections(session, TERMS, "1000")]
+        assert not await watches.section_known(session, "12027", "10002")
+        assert await watches.resolve_section(session, TERMS, "10002") is None
+        # /lastopen and /remove still find it.
+        assert await watches.resolve_section(session, TERMS, "10002", include_removed=True) == (
+            "12027",
+            "10002",
+        )
+        _, sections = await watches.course_sections(session, "12027", "01:198:111")
+        assert [s.index for s in sections] == ["10001"]
+        assert await watches.find_courses(session, TERMS, "computer") == [
+            ("12027", "01:198:111", "INTRO COMPUTER SCI")
+        ]

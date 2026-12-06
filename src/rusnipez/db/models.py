@@ -59,7 +59,11 @@ class Catalog(Base):
 
 
 class Section(Base):
-    """Index lookup for joins: what an index is, independent of the catalog blob."""
+    """Index lookup for joins: what an index is, independent of the catalog blob.
+
+    Rows are kept when Rutgers stops listing a section, so its past openings keep
+    their names; removed_at says when the catalog dropped it. Anything meaning
+    "currently listed" filters on removed_at IS NULL."""
 
     __tablename__ = "sections"
 
@@ -71,6 +75,7 @@ class Section(Base):
     section_number: Mapped[str] = mapped_column(Text)
     instructors: Mapped[str] = mapped_column(Text)
     spn: Mapped[bool] = mapped_column(Boolean)
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Opening(Base):

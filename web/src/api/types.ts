@@ -86,6 +86,8 @@ export interface SectionHistory {
   sectionNumber: string | null;
   instructors: string | null;
   campus: Campus | null;
+  /** When Rutgers stopped listing the section (noticed at the next catalog check); null while listed. */
+  removedAt: string | null;
   openNow: boolean;
   openSince: string | null;
   lastOpenedAt: string | null;

@@ -141,7 +141,7 @@ def register(bot: SnipeBot) -> None:
             user = await watches.user_for(
                 session, "discord", str(interaction.user.id), active_at=datetime.now(UTC)
             )
-            resolved = await watches.resolve_section(session, terms, section)
+            resolved = await watches.resolve_section(session, terms, section, include_removed=True)
             index = resolved[1] if resolved else section.strip()[:20]
             removed = bool(resolved) and await watches.remove_watch(session, user.id, *resolved)
         await interaction.response.send_message(
@@ -200,7 +200,7 @@ def register_info(bot: SnipeBot) -> None:
     @app_commands.autocomplete(section=section_choices)
     async def lastopen(interaction: discord.Interaction, section: str) -> None:
         async with bot.sessions() as session:
-            resolved = await watches.resolve_section(session, terms, section)
+            resolved = await watches.resolve_section(session, terms, section, include_removed=True)
             if resolved is None:
                 embed = discord.Embed(
                     title=f"Could not find section {section.strip()[:20]}.", colour=embeds.ERROR

@@ -82,9 +82,15 @@ async def user_for(
     return await session.get_one(User, user_id)
 
 
-async def section_known(session: AsyncSession, term: str, index: str) -> bool:
-    """Listed in a catalog, or open even though Rutgers has not listed it yet."""
-    listed = exists().where(Section.term == term, Section.index == index)
+async def section_known(
+    session: AsyncSession, term: str, index: str, *, include_removed: bool = False
+) -> bool:
+    """Listed in a catalog, or open even though Rutgers has not listed it yet.
+    With include_removed, a section Rutgers has stopped listing counts too."""
+    conditions = [Section.term == term, Section.index == index]
+    if not include_removed:
+        conditions.append(Section.removed_at.is_(None))
+    listed = exists().where(*conditions)
     open_now = exists().where(
         Opening.term == term, Opening.index == index, Opening.closed_at.is_(None)
     )
@@ -219,7 +225,7 @@ async def find_sections(
             Section.course_title,
             Section.section_number,
         )
-        .where(Section.term.in_(terms), *filters)
+        .where(Section.term.in_(terms), Section.removed_at.is_(None), *filters)
         .order_by(term_order, Section.course_code, Section.section_number, Section.index)
         .limit(limit)
     )
@@ -227,10 +233,11 @@ async def find_sections(
 
 
 async def resolve_section(
-    session: AsyncSession, terms: list[str], value: str
+    session: AsyncSession, terms: list[str], value: str, *, include_removed: bool = False
 ) -> tuple[str, str] | None:
     """A (term, index) from autocomplete's ``term:index`` or a typed index. A
-    typed index belongs to the first active term that has it."""
+    typed index belongs to the first active term that has it. Lookups of past
+    activity pass include_removed, so a cancelled section can still be found."""
     value = value.strip()
     if ":" in value:
         term, _, index = value.partition(":")
@@ -238,7 +245,7 @@ async def resolve_section(
     if not (value.isdigit() and len(value) == 5):
         return None
     for term in terms:
-        if await section_known(session, term, value):
+        if await section_known(session, term, value, include_removed=include_removed):
             return term, value
     return None
 
@@ -253,6 +260,7 @@ async def find_courses(
         select(Section.term, Section.course_code, Section.course_title)
         .where(
             Section.term.in_(terms),
+            Section.removed_at.is_(None),
             Section.course_code.ilike(pattern) | Section.course_title.ilike(pattern),
         )
         .group_by(Section.term, Section.course_code, Section.course_title)
@@ -294,7 +302,11 @@ async def course_sections(
                 Section.campus,
                 open_now,
             )
-            .where(Section.term == term, Section.course_code == course_code)
+            .where(
+                Section.term == term,
+                Section.course_code == course_code,
+                Section.removed_at.is_(None),
+            )
             .order_by(Section.section_number, Section.index)
         )
     ).all()
