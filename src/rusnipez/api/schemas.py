@@ -106,6 +106,9 @@ class Stats(Model):
     median_open_seconds_7d: int | None
     median_open_samples_7d: int
     open_observed_at: datetime | None
+    # Successful checks (ok or held) in the last 24 hours. Each term is checked
+    # once per poll interval, so this is per term on /terms/{term}/stats and the
+    # sum over active terms on /stats.
     checks_24h: int
     uptime_24h: float | None
     last_poll_at: datetime | None

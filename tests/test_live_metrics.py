@@ -85,6 +85,24 @@ async def test_daily_checks_are_2880_per_term_and_exclude_failed_responses(api, 
     assert (await api.get("/api/v1/terms/02027/stats")).json()["checks24h"] == 0
 
 
+async def test_all_terms_checks_add_up_the_per_term_counts(api, sessions):
+    # Each term is polled on its own, so /stats sums what /terms/{term}/stats
+    # reports. Pages that mean "how often we look" show the per-term figure.
+    now = T0 + timedelta(minutes=10)
+    rows = [
+        {"term": term, "started_at": at, "finished_at": at, "status": "ok"}
+        for term, count in [("12027", 5), ("02027", 3)]
+        for n in range(count)
+        for at in [now - timedelta(seconds=30 * n)]
+    ]
+    async with sessions.begin() as session:
+        await session.execute(insert(Poll), rows)
+    spring = (await api.get("/api/v1/terms/12027/stats")).json()["checks24h"]
+    winter = (await api.get("/api/v1/terms/02027/stats")).json()["checks24h"]
+    assert (spring, winter) == (5, 3)
+    assert (await api.get("/api/v1/stats")).json()["checks24h"] == spring + winter
+
+
 async def test_delivery_metrics_follow_the_openings_term(api, sessions):
     async with sessions.begin() as session:
         for term, delays in [("12027", [1, 3]), ("02027", [8])]:

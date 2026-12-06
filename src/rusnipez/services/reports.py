@@ -269,7 +269,10 @@ async def service_stats(
         )
     ).one()
     # Uptime is the share of minutes in the last day (or since tracking began)
-    # with at least one successful poll, averaged over terms.
+    # with at least one successful poll, averaged over terms. Checks count every
+    # poll that got an answer from Rutgers, held ones included: only their
+    # changes were held back. Each term is polled on its own, so checks are
+    # counted per term and summed when several terms are asked for.
     coverage = await session.execute(
         text("""
             SELECT term,

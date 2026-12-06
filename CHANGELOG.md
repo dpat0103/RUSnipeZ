@@ -13,6 +13,13 @@ add features. Each version is also a GitHub release with the same notes.
   a delay still shows as "Open at last update" on the first tile. With an odd number of
   tiles the first one spans two columns so the grid stays even. (#101)
 
+### Fixed
+
+- The How it works page showed checks a day added up across terms (about 5,750) next to
+  "30 s between checks", twice what the Live page shows. It now shows the same per-term
+  figure as the Live page, labeled "per term", and no longer falls back to a figure that
+  assumed two terms. The Live page's checks tile and notes say the count is for this term. (#102)
+
 ## [3.9.0] - 2026-12-04
 
 ### Added

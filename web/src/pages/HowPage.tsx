@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
-import { useStats } from "../api/hooks";
+import { useMeta, useStats } from "../api/hooks";
 import {
   AlertFlow,
   ArchitectureDiagram,
@@ -91,7 +91,12 @@ const PAGES = [
 ] as const;
 
 function Overview() {
+  const meta = useMeta().data;
   const stats = useStats().data;
+  // A check is one look at a term's open sections, so the daily figure is per
+  // term: the default term's, the same number the Live page opens on.
+  const termStats = useStats(meta?.defaultTerm, meta !== undefined).data;
+  const pollSeconds = meta?.pollSeconds ?? 30;
   const median = stats?.medianOpenSeconds7d;
   return (
     <>
@@ -101,8 +106,8 @@ function Overview() {
       <Numbers
         items={[
           [stats ? formatCount(stats.sectionsTracked) : "15,000+", "sections watched"],
-          ["30 s", "between checks"],
-          [stats?.checks24h ? formatCount(stats.checks24h) : "5,760", "checks a day"],
+          [`${pollSeconds} s`, "between checks"],
+          [formatCount(termStats?.checks24h ?? Math.round(86400 / pollSeconds)), "checks a day, per term"],
           ["3", "campuses, plus off-campus sites"],
           ["0", "NetIDs or passwords asked"],
         ]}

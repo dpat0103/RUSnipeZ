@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -159,7 +159,8 @@ let openBody: OpenSections = open;
 
 const ROUTES: [RegExp, () => unknown][] = [
   [/\/api\/v1\/meta$/, () => meta],
-  [/\/api\/v1\/stats$/, () => stats],
+  // All terms add up: Spring 2,880 plus Winter 2,879.
+  [/\/api\/v1\/stats$/, () => ({ ...stats, checks24h: 5759 })],
   [/\/api\/v1\/terms\/12027\/stats$/, () => stats],
   [/\/api\/v1\/terms\/02027\/stats$/, () => ({ ...stats, sectionsTracked: 233, openNow: 206, openings24h: 7, openingsTotal: 8, medianOpenSeconds7d: 60, checks24h: 2879, alertsSentTotal: 0 })],
   [/\/api\/v1\/terms\/02027\/events/, () => ({ term: "02027", events: [{ ...events.events[0], courseTitle: "WINTER ONLY", at: "2026-11-10T14:09:30Z" }] })],
@@ -260,6 +261,16 @@ describe("live page", () => {
     renderAt("/");
     expect(await screen.findByText(/Figures are unavailable/)).toBeInTheDocument();
     expect(screen.queryByText("15,560")).not.toBeInTheDocument();
+  });
+});
+
+describe("how it works page", () => {
+  it("shows the same per-term daily checks figure as the Live page", async () => {
+    renderAt("/how-it-works");
+    const figure = (await screen.findByText("checks a day, per term")).parentElement!;
+    await waitFor(() => expect(figure).toHaveTextContent("2,880"));
+    expect(screen.queryByText("5,759")).not.toBeInTheDocument();
+    expect(screen.getByText("between checks").parentElement).toHaveTextContent("30 s");
   });
 });
 

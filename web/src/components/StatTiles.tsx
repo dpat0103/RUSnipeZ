@@ -47,7 +47,7 @@ export function StatTiles({ stats, now, pollSeconds, error = false }: {
     {
       label: `Checks ${since}`,
       value: stats && (stats.checks24h === undefined ? "—" : <Count value={stats.checks24h} />),
-      note: `target ${formatCount(Math.round(86400 / pollSeconds))}/day · every ${pollSeconds}s`,
+      note: `this term · target ${formatCount(Math.round(86400 / pollSeconds))}/day · every ${pollSeconds}s`,
       tone: "plain",
     },
     {

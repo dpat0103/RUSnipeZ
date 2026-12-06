@@ -105,6 +105,7 @@ export function LivePage() {
           of how long your seat will last.
         </p>
         <p>
+          A check is one look at this term&apos;s open sections, every {meta.data?.pollSeconds ?? 30} seconds.
           Check counts exclude failed responses, and include responses whose suspicious changes were
           held back. If no update has been accepted for a few minutes, open sections show as
           &quot;Open at last update&quot; until one is. Open sections can include
