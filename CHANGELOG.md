@@ -7,6 +7,8 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+## [3.9.1] - 2026-12-06
+
 ### Changed
 
 - The Live page drops the Check to DM, Got in and Seat data age tiles. Alerts sent stays, and
@@ -173,7 +175,8 @@ add features. Each version is also a GitHub release with the same notes.
   labeled.
 - Runs on a GCP VM behind Caddy, with a budget kill switch, egress cap and nightly backups.
 
-[Unreleased]: https://github.com/dpat0103/RUSnipeZ/compare/v3.9.0...HEAD
+[Unreleased]: https://github.com/dpat0103/RUSnipeZ/compare/v3.9.1...HEAD
+[3.9.1]: https://github.com/dpat0103/RUSnipeZ/compare/v3.9.0...v3.9.1
 [3.9.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.7.0...v3.8.0
 [3.7.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.6.0...v3.7.0
