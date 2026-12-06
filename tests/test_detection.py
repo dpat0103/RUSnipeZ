@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from rusnipez.core.detection import ChangeGuard, Changes, diff_open_sets, fingerprint
+from rusnipez.settings import Settings
 
 T0 = datetime(2026, 11, 16, 14, 0, tzinfo=UTC)
 GOOD, STALE, OTHER = "good-snapshot", "stale-snapshot", "other-snapshot"
@@ -108,3 +109,32 @@ def test_fingerprint_ignores_order() -> None:
 def test_guard_rejects_invalid_ratio(ratio: float) -> None:
     with pytest.raises(ValueError):
         ChangeGuard(ratio=ratio, minimum=50, confirm_after=timedelta(seconds=120))
+
+
+def default_guard() -> ChangeGuard:
+    """A guard with the shipped defaults, ignoring any environment overrides."""
+    fields = Settings.model_fields
+    return ChangeGuard(
+        ratio=fields["change_guard_ratio"].default,
+        minimum=fields["change_guard_minimum"].default,
+        confirm_after=timedelta(seconds=fields["change_guard_confirm_seconds"].default),
+    )
+
+
+def test_default_window_outlasts_the_stale_snapshot_of_5_dec_2026() -> None:
+    """Replays 5 Dec 2026 from 7:47:18 PM ET: a stale list missing 3,650 of 11,957
+    open sections was served for about three minutes. The old 120 s window applied
+    it at the fifth poll, faking 3,650 closings and then 3,650 openings."""
+    g = default_guard()
+    for second in range(0, 181, 30):
+        assert not g.should_apply(11957, changes(closed=3650), at(second), STALE)
+    assert g.should_apply(11957, changes(opened=1), at(210), GOOD)  # upstream recovered
+    assert g.is_known_stale(STALE)
+
+
+def test_default_window_still_applies_a_lasting_mass_change() -> None:
+    g = default_guard()
+    window = g.confirm_after.total_seconds()
+    assert not g.should_apply(11957, changes(closed=3650), at(0), OTHER)
+    assert not g.should_apply(11957, changes(closed=3650), at(window - 30), OTHER)
+    assert g.should_apply(11957, changes(closed=3650), at(window), OTHER)

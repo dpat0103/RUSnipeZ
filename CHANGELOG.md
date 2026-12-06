@@ -26,6 +26,12 @@ add features. Each version is also a GitHub release with the same notes.
   show in `/snipe` and `/course`, and come back if Rutgers lists them again. Searching a
   removed index on the website says when Rutgers dropped it. Migration `0009`. Sections
   deleted before this release can't be restored. (#60)
+- A stale list from Rutgers that lasted about three minutes on 5 December (and on 20
+  November) got past the outage guard's 2-minute wait and was recorded as about 3,700
+  sections closing and reopening, so the Live page showed 3,754 openings in 24 hours instead
+  of about 105. The guard now waits 10 minutes before trusting a mass change; the usual
+  30-60 second stale lists still clear as soon as Rutgers recovers. Both false events were
+  removed from the history. (#110)
 
 ## [3.9.0] - 2026-12-04
 

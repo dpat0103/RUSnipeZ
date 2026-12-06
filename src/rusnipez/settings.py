@@ -53,12 +53,14 @@ class Settings(BaseSettings):
     max_backoff_seconds: float = 300.0
 
     # A poll that changes at least max(minimum, ratio x open sections) is held
-    # until the change has lasted confirm_seconds. Rutgers occasionally serves a
-    # stale snapshot for about a minute; this stops it from faking mass
-    # closings, then mass openings and alerts on recovery.
+    # until the change has lasted confirm_seconds. After each 15-minute refresh
+    # Rutgers often serves a stale snapshot missing thousands of sections:
+    # usually for 30-60 s, but on 2026-12-05 for about 3 minutes, which outlasted
+    # the old 120 s window and faked 3,650 closings and reopenings. Ten minutes
+    # leaves a wide margin; no genuine mass change has been seen to need less.
     change_guard_ratio: float = 0.02
     change_guard_minimum: int = 50
-    change_guard_confirm_seconds: float = 120.0
+    change_guard_confirm_seconds: float = 600.0
 
     # Per user per term. Generous for a full course load, small enough that
     # nobody hoards popular sections.
