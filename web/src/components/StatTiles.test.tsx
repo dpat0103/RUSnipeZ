@@ -18,8 +18,6 @@ describe("live metric states", () => {
     render(<StatTiles stats={stats} now={NOW} pollSeconds={30} />);
     expect(screen.getByText("Open at last update")).toBeInTheDocument();
     expect(screen.queryByText("Open right now")).not.toBeInTheDocument();
-    expect(screen.getByText("5 min")).toBeInTheDocument();
-    expect(screen.getByText("delayed · last trusted update")).toBeInTheDocument();
     expect(screen.getByText("no timed closures yet")).toBeInTheDocument();
     expect(screen.queryByText(/Uptime/)).not.toBeInTheDocument();
   });
@@ -28,6 +26,27 @@ describe("live metric states", () => {
     render(<StatTiles stats={{ ...stats, openNow: 0, openObservedAt: null }} now={NOW} pollSeconds={30} />);
     const tile = screen.getByText("Open right now").closest("div")!;
     expect(within(tile).getByText("—")).toBeInTheDocument();
-    expect(screen.getByText("waiting for the first update")).toBeInTheDocument();
+  });
+});
+
+describe("tile set", () => {
+  const labels = () => screen.getAllByRole("term").map((dt) => dt.textContent);
+  const grid = () => screen.getByLabelText("Selected term statistics");
+
+  it("shows five tiles before the first alert, so the headline tile spans two columns", () => {
+    render(<StatTiles stats={stats} now={NOW} pollSeconds={30} />);
+    expect(labels()).toEqual([
+      "Open at last update", "Openings detected in 24 hours", "Median open duration",
+      "Checks in 24 hours", "Sections tracked",
+    ]);
+    expect(grid()).toHaveAttribute("data-odd");
+  });
+
+  it("adds only Alerts sent once the bot has delivered an alert, filling the grid evenly", () => {
+    render(<StatTiles stats={{ ...stats, alertsSentTotal: 12, medianAlertSeconds7d: 1.4, gotInTotal: 3 }} now={NOW} pollSeconds={30} />);
+    expect(labels()).toHaveLength(6);
+    expect(labels().at(-1)).toBe("Alerts sent");
+    expect(screen.queryByText(/Check to DM|Got in|Seat data age/)).not.toBeInTheDocument();
+    expect(grid()).not.toHaveAttribute("data-odd");
   });
 });

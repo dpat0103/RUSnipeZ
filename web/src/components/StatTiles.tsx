@@ -56,39 +56,18 @@ export function StatTiles({ stats, now, pollSeconds, error = false }: {
       note: "in this term’s catalogs",
       tone: "plain",
     },
-    {
-      label: "Seat data age",
-      value: stats && (age === null ? "—" : duration(age / 1000)),
-      note: age === null ? "waiting for the first update" : delayed ? "delayed · last trusted update" : "since the last accepted check",
-      tone: delayed ? "warn" : "plain",
-    },
   ];
-  // Alert tiles appear once the bot has delivered something.
+  // Alerts sent appears once the bot has delivered something.
   if (stats && stats.alertsSentTotal > 0) {
-    const speed = stats.medianAlertSeconds7d;
-    tiles.push(
-      {
-        label: "Alerts sent",
-        value: <Count value={stats.alertsSentTotal} />,
-        note: "Discord DMs to students",
-        tone: "accent",
-      },
-      {
-        label: "Check to DM",
-        value: speed == null ? "—" : `${speed.toFixed(1)} s`,
-        note: speed == null ? "no alerts this week" : "median, last 7 days",
-        tone: "open",
-      },
-      {
-        label: "Got in",
-        value: <Count value={stats.gotInTotal} />,
-        note: "pressed I got in on an alert",
-        tone: "plain",
-      },
-    );
+    tiles.push({
+      label: "Alerts sent",
+      value: <Count value={stats.alertsSentTotal} />,
+      note: "Discord DMs to students",
+      tone: "accent",
+    });
   }
   return (
-    <dl className="tiles" aria-label="Selected term statistics">
+    <dl className="tiles" data-odd={tiles.length % 2 === 1 || undefined} aria-label="Selected term statistics">
       {tiles.map((tile) => (
         <div className="tile" data-tone={tile.tone} key={tile.label}>
           <dt>{tile.label}</dt>

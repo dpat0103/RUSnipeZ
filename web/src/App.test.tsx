@@ -215,9 +215,9 @@ describe("live page", () => {
     expect(screen.getByText("2,880")).toBeInTheDocument();
     expect(screen.getByText(/target 2,880\/day/)).toBeInTheDocument();
     expect(screen.getByText(/12 completed intervals · last 7 days/)).toBeInTheDocument();
-    // The bot's delivery numbers.
+    // The bot's delivery count; alert speed and "I got in" stay off the Live page.
     expect(screen.getByText("128")).toBeInTheDocument();
-    expect(screen.getByText("1.4 s")).toBeInTheDocument();
+    expect(screen.queryByText("1.4 s")).not.toBeInTheDocument();
     // Tracking began five hours ago, so the 24-hour tiles say so.
     expect(screen.getByText(/^Openings detected since Nov 16/)).toBeInTheDocument();
     const feed = within(screen.getByRole("region", { name: /Latest changes/ }));

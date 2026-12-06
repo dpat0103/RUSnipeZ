@@ -7,6 +7,12 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+### Changed
+
+- The Live page drops the Check to DM, Got in and Seat data age tiles. Alerts sent stays, and
+  a delay still shows as "Open at last update" on the first tile. With an odd number of
+  tiles the first one spans two columns so the grid stays even. (#101)
+
 ## [3.9.0] - 2026-12-04
 
 ### Added

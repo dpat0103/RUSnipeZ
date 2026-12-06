@@ -106,7 +106,8 @@ export function LivePage() {
         </p>
         <p>
           Check counts exclude failed responses, and include responses whose suspicious changes were
-          held back. Seat data age measures the last accepted update. Open sections can include
+          held back. If no update has been accepted for a few minutes, open sections show as
+          &quot;Open at last update&quot; until one is. Open sections can include
           indexes Rutgers has not added to its catalog yet; sections tracked counts catalog entries.
         </p>
       </details>
