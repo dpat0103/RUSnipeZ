@@ -7,6 +7,16 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+### Added
+
+- `GET /api/v1/terms/{term}/insights?period=day|week|month`: openings and how long seats
+  stay open for one term, grouped by Eastern day, week (from Monday) or month. It returns
+  one bucket per period since tracking began, this period and the one before it, the whole
+  term, the median and quartiles of open time, the share of seats gone within 1, 5 and 30
+  minutes, and openings by weekday and hour. It also answers for terms that are no longer
+  checked, cached for days since their numbers no longer change. The Insights page will be
+  built on it. (#104)
+
 ## [3.9.1] - 2026-12-06
 
 ### Changed

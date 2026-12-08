@@ -3,14 +3,14 @@ from __future__ import annotations
 import gzip
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rusnipez.api import schemas
-from rusnipez.db.models import Catalog
+from rusnipez.db.models import Catalog, TermRow
 from rusnipez.services import reports
 from rusnipez.settings import Settings
 
@@ -24,6 +24,10 @@ LIVE = "public, max-age=10, s-maxage=10"
 META = "public, max-age=2, s-maxage=4"
 HISTORY = "public, max-age=60, s-maxage=60"
 CATALOG = "public, max-age=300, s-maxage=3600"
+# Insights sum a whole term, so the CDN answers most visits. A finished term's
+# numbers never change again, so they are cached for days.
+INSIGHTS = "public, max-age=120, s-maxage=300"
+FINISHED = "public, max-age=86400, s-maxage=604800"
 
 
 def get_settings(request: Request) -> Settings:
@@ -96,6 +100,26 @@ async def term_stats(
     return await reports.service_stats(
         session, [term], now(), precise_window=settings.precise_window_seconds
     )
+
+
+@router.get("/v1/terms/{term}/insights", response_model=schemas.Insights)
+async def term_insights(
+    term: Annotated[str, Path(pattern=r"^\d{5}$")],
+    session: SessionDep,
+    settings: SettingsDep,
+    response: Response,
+    period: Literal["day", "week", "month"] = "day",
+) -> dict:
+    await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+    # Any term ever tracked, not only active ones, so finished terms stay browsable.
+    if await session.scalar(select(TermRow.code).where(TermRow.code == term)) is None:
+        raise HTTPException(404, f"Term {term} was never tracked.")
+    finished = term not in settings.active_terms
+    response.headers["Cache-Control"] = FINISHED if finished else INSIGHTS
+    result = await reports.insights(
+        session, term, period, now(), precise_window=settings.precise_window_seconds
+    )
+    return {**result, "finished": finished}
 
 
 @router.get("/v1/terms/{term}/events", response_model=schemas.Events)

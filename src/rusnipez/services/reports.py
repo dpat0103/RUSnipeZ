@@ -1,4 +1,5 @@
-"""Read-side queries: open sets, live events, section history and service stats.
+"""Read-side queries: open sets, live events, section history, service stats
+and insights.
 
 Every query takes ``now`` explicitly so results are deterministic under test.
 An opening counts as *observed* only when a previous poll saw the section
@@ -10,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import bindparam, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -362,6 +364,240 @@ async def alert_stats(session: AsyncSession, terms: list[str], now: datetime) ->
             round(row.median_seconds, 1) if row.median_seconds is not None else None
         ),
         "got_in_total": row.got_in_total,
+    }
+
+
+LOCAL_TZ = "America/New_York"
+EASTERN = ZoneInfo(LOCAL_TZ)
+# Thresholds for "share of seats gone within", in seconds.
+GONE_WITHIN = (60, 300, 1800)
+
+
+def period_start(local: datetime, period: str) -> datetime:
+    """Start of the Eastern day, week (Monday) or month holding a naive local time."""
+    day = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    if period == "week":
+        return day - timedelta(days=day.weekday())
+    if period == "month":
+        return day.replace(day=1)
+    return day
+
+
+def next_period(start: datetime, period: str) -> datetime:
+    """Wall-clock arithmetic, so a day is a day across daylight-saving changes."""
+    if period == "week":
+        return start + timedelta(days=7)
+    if period == "month":
+        return start.replace(year=start.year + start.month // 12, month=start.month % 12 + 1)
+    return start + timedelta(days=1)
+
+
+def previous_period(start: datetime, period: str) -> datetime:
+    if period == "week":
+        return start - timedelta(days=7)
+    if period == "month":
+        return (start - timedelta(days=1)).replace(day=1)
+    return start - timedelta(days=1)
+
+
+def eastern(moment: datetime) -> datetime:
+    """A UTC moment as naive Eastern wall-clock time."""
+    return moment.astimezone(EASTERN).replace(tzinfo=None)
+
+
+def from_eastern(local: datetime) -> datetime:
+    return local.replace(tzinfo=EASTERN).astimezone(UTC)
+
+
+def _precise_open(precise_window: float) -> str:
+    return (
+        f"{OBSERVED} AND opened_at - open_detected_after "
+        f"BETWEEN interval '0' AND {_window(precise_window)}"
+    )
+
+
+def _completed(precise_window: float) -> str:
+    """Closed by ``:as_of`` with both boundaries timed precisely, as on the Live page."""
+    window = _window(precise_window)
+    return (
+        f"{_precise_open(precise_window)} AND closed_at IS NOT NULL "
+        "AND close_detected_after IS NOT NULL "
+        f"AND closed_at - close_detected_after BETWEEN interval '0' AND {window} "
+        "AND closed_at >= opened_at AND closed_at <= :as_of"
+    )
+
+
+def _seconds(value: float | None) -> int | None:
+    return round(value) if value is not None else None
+
+
+async def insights(
+    session: AsyncSession,
+    term: str,
+    period: str,
+    now: datetime,
+    *,
+    precise_window: float,
+) -> dict:
+    """Openings and how long seats stay open, by Eastern day, week or month.
+
+    Everything is anchored at ``as_of``: the term's last successful check (or
+    ``now`` before the first one). For a term that is no longer checked that is
+    when tracking stopped, so its current period is its last one.
+
+    An opening belongs to the period in which it was detected. Duration figures
+    use only openings detected within ``precise_window`` of the previous check.
+    """
+    tracking_since = await session.scalar(
+        select(TermRow.tracking_started_at).where(TermRow.code == term)
+    )
+    last_check = await session.scalar(
+        select(func.max(Poll.finished_at)).where(Poll.term == term, Poll.status != "error")
+    )
+    as_of = min(now, last_check) if last_check is not None else now
+
+    current_start = period_start(eastern(as_of), period)
+    current = await _period_summary(
+        session, term, as_of, precise_window, current_start, next_period(current_start, period)
+    )
+    previous = None
+    if tracking_since is not None and from_eastern(current_start) > tracking_since:
+        previous_start = previous_period(current_start, period)
+        previous = await _period_summary(
+            session, term, as_of, precise_window, previous_start, current_start
+        )
+    overall = await _period_summary(session, term, as_of, precise_window, None, None)
+
+    buckets = []
+    if tracking_since is not None:
+        counted = {
+            row.local_start: row
+            for row in await session.execute(
+                text(f"""
+                    SELECT date_trunc(:unit, opened_at AT TIME ZONE '{LOCAL_TZ}') AS local_start,
+                           count(*) AS openings,
+                           percentile_cont(0.5) WITHIN GROUP (
+                               ORDER BY extract(epoch FROM closed_at - opened_at)
+                           ) FILTER (WHERE {_completed(precise_window)}) AS median_seconds,
+                           count(*) FILTER (WHERE {_completed(precise_window)}) AS timed
+                      FROM openings
+                     WHERE term = :term AND {OBSERVED} AND opened_at <= :as_of
+                     GROUP BY 1
+                """),
+                {"unit": period, "term": term, "as_of": as_of},
+            )
+        }
+        start = period_start(eastern(tracking_since), period)
+        while start <= current_start:
+            row = counted.get(start)
+            buckets.append(
+                {
+                    "start": from_eastern(start),
+                    "openings": row.openings if row else 0,
+                    "median_open_seconds": _seconds(row.median_seconds) if row else None,
+                    "timed_closures": row.timed if row else 0,
+                }
+            )
+            start = next_period(start, period)
+
+    # Monday first, hours 0-23 Eastern, whole term. Precisely timed openings
+    # only, so the backlog after an outage does not pile onto one hour.
+    week = [[0] * 24 for _ in range(7)]
+    for row in await session.execute(
+        text(f"""
+            SELECT extract(isodow FROM opened_at AT TIME ZONE '{LOCAL_TZ}')::int - 1 AS day,
+                   extract(hour FROM opened_at AT TIME ZONE '{LOCAL_TZ}')::int AS hour,
+                   count(*) AS openings
+              FROM openings
+             WHERE term = :term AND {_precise_open(precise_window)} AND opened_at <= :as_of
+             GROUP BY 1, 2
+        """),
+        {"term": term, "as_of": as_of},
+    ):
+        week[row.day][row.hour] = row.openings
+
+    return {
+        "term": term,
+        "period": period,
+        "timezone": LOCAL_TZ,
+        "as_of": as_of,
+        "tracking_since": tracking_since,
+        "current": current,
+        "previous": previous,
+        "overall": overall,
+        "buckets": buckets,
+        "openings_by_weekday_hour": week,
+    }
+
+
+async def _period_summary(
+    session: AsyncSession,
+    term: str,
+    as_of: datetime,
+    precise_window: float,
+    start: datetime | None,
+    end: datetime | None,
+) -> dict:
+    """Openings detected in [start, end), naive Eastern times; None means unbounded.
+
+    "Gone within X" is a share of precisely detected openings whose fate at X
+    is known by ``as_of``: closed within X, or seen open for at least X (still
+    open, or the check before the closing one came X or more after opening).
+    An opening whose closing straddles X, or that is younger than X, is left out.
+    """
+    params: dict = {"term": term, "as_of": as_of}
+    period = []
+    if start is not None:
+        params["start"] = start
+        period.append(f"opened_at AT TIME ZONE '{LOCAL_TZ}' >= CAST(:start AS timestamp)")
+    if end is not None:
+        params["end"] = end
+        period.append(f"opened_at AT TIME ZONE '{LOCAL_TZ}' < CAST(:end AS timestamp)")
+    in_period = " AND ".join(period) or "true"
+    precise = _precise_open(precise_window)
+    completed = _completed(precise_window)
+    seen_open_until = (
+        "CASE WHEN closed_at IS NULL OR closed_at > :as_of THEN CAST(:as_of AS timestamptz) "
+        "ELSE close_detected_after END"
+    )
+    gone_columns = []
+    for s in GONE_WITHIN:
+        gone = f"closed_at <= :as_of AND closed_at - opened_at <= interval '{s} seconds'"
+        stayed = f"{seen_open_until} - opened_at >= interval '{s} seconds'"
+        gone_columns.append(
+            f"count(*) FILTER (WHERE {precise} AND {gone}) AS gone_{s}, "
+            f"count(*) FILTER (WHERE {precise} AND (({gone}) OR {stayed})) AS known_{s}"
+        )
+    row = (
+        await session.execute(
+            text(f"""
+                SELECT count(*) FILTER (WHERE {OBSERVED}) AS openings,
+                       percentile_cont(ARRAY[0.25, 0.5, 0.75]) WITHIN GROUP (
+                           ORDER BY extract(epoch FROM closed_at - opened_at)
+                       ) FILTER (WHERE {completed}) AS quartiles,
+                       count(*) FILTER (WHERE {completed}) AS timed,
+                       {", ".join(gone_columns)}
+                  FROM openings
+                 WHERE term = :term AND opened_at <= :as_of AND {in_period}
+            """),
+            params,
+        )
+    ).one()
+    quartiles = row.quartiles or [None, None, None]
+    gone_within = []
+    for s in GONE_WITHIN:
+        known = getattr(row, f"known_{s}")
+        share = round(getattr(row, f"gone_{s}") / known, 4) if known else None
+        gone_within.append({"seconds": s, "share": share, "samples": known})
+    return {
+        "start": from_eastern(start) if start is not None else None,
+        "end": from_eastern(end) if end is not None else None,
+        "openings": row.openings,
+        "median_open_seconds": _seconds(quartiles[1]),
+        "open_seconds_p25": _seconds(quartiles[0]),
+        "open_seconds_p75": _seconds(quartiles[2]),
+        "timed_closures": row.timed,
+        "gone_within": gone_within,
     }
 
 

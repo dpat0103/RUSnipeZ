@@ -29,6 +29,23 @@ not server availability or the freshness of accepted seat data. Seat data age is
 useful when deciding whether to trust a displayed opening. The legacy uptime field stays
 in the aggregate API for existing consumers.
 
+## Insights
+
+`GET /api/v1/terms/{term}/insights?period=day|week|month` (default `day`) backs the
+Insights view. It answers for any term in `terms`, not only active ones, so finished terms
+stay browsable; their responses say `finished: true` and are cached for days.
+
+| Field | Calculation and limits |
+| --- | --- |
+| `asOf` | The term's last successful (`ok` or `held`) check, or now before the first one. Every figure counts openings detected up to this moment. For a finished term it is when tracking stopped, so its current period is its last one. |
+| Periods | Eastern (America/New_York) days, weeks starting Monday, and months, using wall-clock arithmetic: the day the clocks change is 23 or 25 hours. An opening belongs to the period it was detected in. |
+| `current`, `previous`, `overall` | The period holding `asOf` (in progress), the one before it (null when tracking began after it started), and the whole term. |
+| `openings` | Observed closed-to-open transitions, as for Openings detected on the Live page. Baselines are excluded. |
+| Open time (median, `p25`, `p75`) | Completed intervals with both boundaries detected within three poll intervals of the previous check, grouped by when they opened. `timedClosures` is the sample count. Intervals still open are excluded, which can favor shorter durations. |
+| `goneWithin` | For 1, 5 and 30 minutes: the share of precisely detected openings that closed within that time, out of those whose outcome is known. Seats still open, or last seen open before closing, for at least that long count as staying. An opening younger than the threshold, or whose closing check straddles it, is left out. `samples` is the denominator. |
+| `buckets` | One per period from the one tracking began in to the current one, empty periods included, with openings and median open time. |
+| `openingsByWeekdayHour` | Seven rows (Monday first) of 24 Eastern hours over the whole term. Only precisely detected openings, so the backlog after an outage does not pile onto one hour. |
+
 ## Consistency and presentation
 
 - Stats HTTP requests use a PostgreSQL repeatable-read snapshot so an in-flight poll

@@ -122,5 +122,50 @@ class Stats(Model):
     got_in_total: int
 
 
+class GoneWithin(Model):
+    seconds: int
+    # Share of precisely detected openings that closed within ``seconds``, out
+    # of the ``samples`` whose outcome at that point is known.
+    share: float | None
+    samples: int
+
+
+class PeriodSummary(Model):
+    # Bounds of the Eastern day, week or month; both null for the whole term.
+    start: datetime | None
+    end: datetime | None
+    openings: int
+    median_open_seconds: int | None
+    open_seconds_p25: int | None
+    open_seconds_p75: int | None
+    timed_closures: int
+    gone_within: list[GoneWithin]
+
+
+class InsightBucket(Model):
+    start: datetime
+    openings: int
+    median_open_seconds: int | None
+    timed_closures: int
+
+
+class Insights(Model):
+    term: str
+    period: Literal["day", "week", "month"]
+    timezone: str
+    # The term's last successful check: when a finished term stopped being tracked.
+    as_of: datetime
+    tracking_since: datetime | None
+    # True once the term is no longer checked; its numbers stop changing.
+    finished: bool
+    current: PeriodSummary
+    previous: PeriodSummary | None
+    overall: PeriodSummary
+    # One per period from tracking start to the current one, empty ones included.
+    buckets: list[InsightBucket]
+    # Seven rows (Monday first) of 24 Eastern hours, over the whole term.
+    openings_by_weekday_hour: list[list[int]] = Field(min_length=7, max_length=7)
+
+
 class Health(Model):
     status: Literal["ok"]
