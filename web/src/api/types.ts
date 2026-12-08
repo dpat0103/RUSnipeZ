@@ -96,6 +96,46 @@ export interface Insights {
   openingsByWeekdayHour: number[][];
 }
 
+export interface ContestedSection {
+  index: string;
+  courseCode: string;
+  courseTitle: string;
+  sectionNumber: string;
+  campus: Campus;
+  openings: number;
+  medianOpenSeconds: number | null;
+  timedClosures: number;
+}
+
+export interface ContestedCourse {
+  courseCode: string;
+  courseTitle: string;
+  openings: number;
+  /** Distinct sections of the course that opened. */
+  sections: number;
+  medianOpenSeconds: number | null;
+  timedClosures: number;
+}
+
+export type ContestedSpan = "period" | "term";
+
+export interface Contested {
+  term: string;
+  period: InsightPeriod;
+  span: ContestedSpan;
+  asOf: string;
+  start: string | null;
+  end: string | null;
+  campus: Campus | null;
+  subject: string | null;
+  mostOpenings: ContestedSection[];
+  /** Lowest median open time, among sections with at least three timed closures. */
+  fastest: ContestedSection[];
+  courses: ContestedCourse[];
+  subjects: { code: string; name: string | null; openings: number }[];
+  campuses: { code: Campus; openings: number }[];
+}
+
 export interface OpenSections {
   term: string;
   observedAt: string | null;

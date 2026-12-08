@@ -46,6 +46,21 @@ stay browsable; their responses say `finished: true` and are cached for days.
 | `buckets` | One per period from the one tracking began in to the current one, empty periods included, with openings and median open time. |
 | `openingsByWeekdayHour` | Seven rows (Monday first) of 24 Eastern hours over the whole term. Only precisely detected openings, so the backlog after an outage does not pile onto one hour. |
 
+### Most contested
+
+`GET /api/v1/terms/{term}/insights/contested?period=&span=term|period&campus=&subject=`
+ranks the term's cataloged sections (uncataloged indexes have no names, so they are left out):
+
+| List | Calculation |
+| --- | --- |
+| `mostOpenings` | Sections with the most observed openings in the span, ties by index. |
+| `fastest` | Sections with the lowest median open time, among those with at least three precisely timed closures, so one quick closure can't top the list. |
+| `courses` | Courses with the most openings, with how many distinct sections opened. |
+| `subjects`, `campuses` | Filter choices with openings in the span. Each list honors the other filter but not its own, so every choice stays selectable. Subject names come from the term's catalogs. |
+
+`span=period` uses the same Eastern day, week or month as the rest of Insights; `span=term`
+(the default) covers everything since tracking began.
+
 ## Consistency and presentation
 
 - Stats HTTP requests use a PostgreSQL repeatable-read snapshot so an in-flight poll

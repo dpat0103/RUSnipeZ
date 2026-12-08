@@ -1,5 +1,5 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { api, serverNow } from "./client";
+import { api, serverNow, type ContestedQuery } from "./client";
 import type { Campus, InsightPeriod, Meta, OpenSections } from "./types";
 
 // Refresh intervals follow the server's 30 second polling cadence.
@@ -99,6 +99,17 @@ export function useInsights(term: string | undefined, period: InsightPeriod) {
     queryFn: ({ signal }) => api.insights(term!, period, signal),
     enabled: Boolean(term),
     refetchInterval: INSIGHTS_MS,
+  });
+}
+
+export function useContested(term: string | undefined, query: ContestedQuery) {
+  return useQuery({
+    queryKey: ["contested", term, query],
+    queryFn: ({ signal }) => api.contested(term!, query, signal),
+    enabled: Boolean(term),
+    refetchInterval: INSIGHTS_MS,
+    // Keep the old list on screen while a new filter loads.
+    placeholderData: (previous) => previous,
   });
 }
 

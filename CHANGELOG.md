@@ -17,6 +17,11 @@ add features. Each version is also a GitHub release with the same notes.
   of when seats open, with the busiest day and hour. Every chart works with a mouse, touch
   or the arrow keys and has a table view. Terms that are no longer checked stay viewable
   under "Past terms" in the term picker. (#104)
+- **Most contested** on the Insights page: the sections that open most often, the sections
+  whose seats go fastest (median open time, among sections with at least three timed
+  closures), and the courses with the most openings, for the whole term or the current
+  day, week or month. Filter by campus and department; each section links to its search
+  result. Backed by `GET /api/v1/terms/{term}/insights/contested`. (#104)
 - `GET /api/v1/meta` lists `pastTerms`: terms tracked before but no longer checked. (#104)
 - `GET /api/v1/terms/{term}/insights?period=day|week|month`: openings and how long seats
   stay open for one term, grouped by Eastern day, week (from Monday) or month. It returns

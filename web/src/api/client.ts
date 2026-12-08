@@ -1,6 +1,8 @@
 import type {
   Campus,
   Catalog,
+  Contested,
+  ContestedSpan,
   Events,
   HistorySummary,
   InsightPeriod,
@@ -10,6 +12,13 @@ import type {
   SectionHistory,
   Stats,
 } from "./types";
+
+export interface ContestedQuery {
+  period: InsightPeriod;
+  span: ContestedSpan;
+  campus: Campus | "";
+  subject: string;
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -68,6 +77,12 @@ export const api = {
     get<SectionHistory>(`/v1/terms/${term}/sections/${index}`, signal),
   insights: (term: string, period: InsightPeriod, signal?: AbortSignal) =>
     get<Insights>(`/v1/terms/${term}/insights?period=${period}`, signal),
+  contested: (term: string, query: ContestedQuery, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ period: query.period, span: query.span });
+    if (query.campus) params.set("campus", query.campus);
+    if (query.subject) params.set("subject", query.subject);
+    return get<Contested>(`/v1/terms/${term}/insights/contested?${params}`, signal);
+  },
   catalog: (term: string, campus: Campus, signal?: AbortSignal) =>
     get<Catalog>(`/v1/terms/${term}/catalogs/${campus}`, signal),
 };

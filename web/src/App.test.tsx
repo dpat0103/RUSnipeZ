@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "./App";
 import { createQueryClient } from "./api/queryClient";
-import type { Catalog, Events, HistorySummary, Insights, Meta, OpenSections, SectionHistory, Stats } from "./api/types";
+import type { Catalog, Contested, Events, HistorySummary, Insights, Meta, OpenSections, SectionHistory, Stats } from "./api/types";
 
 const NOW = "2026-11-16T14:10:00Z";
 
@@ -191,10 +191,34 @@ function insightsFor(term: string, period: Insights["period"], finished = false)
   };
 }
 
+const contestedRow = {
+  index: "25628", courseCode: "01:198:121", courseTitle: "INTRODUCTION TO COMPUTER SCIENCE",
+  sectionNumber: "42", campus: "NB" as const, openings: 12, medianOpenSeconds: 240, timedClosures: 10,
+};
+
+function contestedFor(url: string): Contested {
+  const query = new URL(url, "http://test").searchParams;
+  const subject = query.get("subject");
+  const writing = { ...contestedRow, index: "10003", courseCode: "01:355:101", courseTitle: "COLLEGE WRITING", sectionNumber: "01", openings: 3, medianOpenSeconds: 45, timedClosures: 3 };
+  const rows = subject === "355" ? [writing] : [contestedRow, writing];
+  return {
+    term: "12027", period: "day", span: query.get("span") === "period" ? "period" : "term",
+    asOf: NOW, start: null, end: null, campus: null, subject,
+    mostOpenings: rows,
+    fastest: [...rows].reverse(),
+    courses: [{ courseCode: "01:198:121", courseTitle: "INTRODUCTION TO COMPUTER SCIENCE", openings: 12, sections: 4, medianOpenSeconds: 240, timedClosures: 10 }],
+    subjects: [{ code: "198", name: "Computer Science", openings: 12 }, { code: "355", name: "English: Writing", openings: 3 }],
+    campuses: [{ code: "NB", openings: 15 }],
+  };
+}
+
 let catalogBody: Catalog = catalog;
 let openBody: OpenSections = open;
 
+let requestedUrl = "";
+
 const ROUTES: [RegExp, () => unknown][] = [
+  [/\/api\/v1\/terms\/(12027|92026)\/insights\/contested/, () => contestedFor(requestedUrl)],
   [/\/api\/v1\/meta$/, () => meta],
   // All terms add up: Spring 2,880 plus Winter 2,879.
   [/\/api\/v1\/stats$/, () => ({ ...stats, checks24h: 5759 })],
@@ -237,6 +261,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
+      requestedUrl = url;
       const match = ROUTES.find(([pattern]) => pattern.test(url));
       return match
         ? new Response(JSON.stringify(match[1]()), { status: 200 })
@@ -676,6 +701,26 @@ describe("insights page", () => {
     expect(screen.getByRole("group", { name: "Past terms" })).toBeInTheDocument();
     expect(screen.queryByRole("status", { name: "" })).toBeNull();
     expect(screen.queryByText(/checked .* ago/)).not.toBeInTheDocument();
+  });
+
+  it("ranks contested sections and courses with campus and department filters", async () => {
+    const user = userEvent.setup();
+    renderAt("/insights");
+    const panel = within((await screen.findByRole("heading", { name: "Most contested" })).closest("section")!);
+    const first = await panel.findByRole("link", { name: "Introduction To Computer Science" });
+    expect(first).toHaveAttribute("href", "/search?q=25628");
+    expect(panel.getByText("01:198:121 · Section 42 · Index 25628 · New Brunswick")).toBeInTheDocument();
+
+    await user.selectOptions(panel.getByRole("combobox", { name: "Department" }), "355");
+    expect(await panel.findByRole("link", { name: "College Writing" })).toBeInTheDocument();
+    expect(panel.queryByRole("link", { name: "Introduction To Computer Science" })).not.toBeInTheDocument();
+    expect(requestedUrl).toContain("subject=355");
+
+    await user.click(panel.getByRole("tab", { name: "Courses" }));
+    expect(panel.getByText("4 sections opened", { exact: false })).toBeInTheDocument();
+    await user.click(panel.getByRole("button", { name: "Today" }));
+    expect(panel.getByRole("button", { name: "Today" })).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(requestedUrl).toContain("span=period"));
   });
 
   it("is linked from the live page and the nav", async () => {

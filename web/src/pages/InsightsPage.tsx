@@ -2,6 +2,7 @@ import { useSearchParams } from "react-router";
 import { useInsights, useMeta } from "../api/hooks";
 import type { InsightPeriod, Insights, PeriodSummary } from "../api/types";
 import { Crosshair } from "../components/Crosshair";
+import { ContestedPanel } from "../components/ContestedPanel";
 import { BucketChart, GoneWithinMeters, WeekHeatmap } from "../components/InsightCharts";
 import { dateTime, duration, formatCount, formatPercent, periodLabel, plural } from "../lib/format";
 import { useTerm } from "../lib/hooks";
@@ -222,6 +223,8 @@ export function InsightsPage() {
               </div>
             </section>
           </div>
+
+          <ContestedPanel term={data.term} period={period} finished={data.finished} />
 
           <details className="metric-notes">
             <summary>What these numbers mean</summary>
