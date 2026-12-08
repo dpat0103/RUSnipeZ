@@ -123,6 +123,34 @@ async def term_insights(
     return {**result, "finished": finished}
 
 
+@router.get("/v1/terms/{term}/insights/contested", response_model=schemas.Contested)
+async def term_contested(
+    term: Annotated[str, Path(pattern=r"^\d{5}$")],
+    session: SessionDep,
+    settings: SettingsDep,
+    response: Response,
+    period: Literal["day", "week", "month"] = "day",
+    span: Literal["period", "term"] = "term",
+    campus: Annotated[str | None, Query(pattern=r"^(NB|NK|CM|OC)$")] = None,
+    subject: Annotated[str | None, Query(pattern=r"^\d{3}$")] = None,
+) -> dict:
+    await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+    if await session.scalar(select(TermRow.code).where(TermRow.code == term)) is None:
+        raise HTTPException(404, f"Term {term} was never tracked.")
+    finished = term not in settings.active_terms
+    response.headers["Cache-Control"] = FINISHED if finished else INSIGHTS
+    return await reports.contested(
+        session,
+        term,
+        period,
+        span,
+        now(),
+        precise_window=settings.precise_window_seconds,
+        campus=campus,
+        subject=subject,
+    )
+
+
 @router.get("/v1/terms/{term}/events", response_model=schemas.Events)
 async def events(
     term: TermDep,

@@ -175,5 +175,56 @@ class Insights(Model):
     openings_by_weekday_hour: list[list[int]] = Field(min_length=7, max_length=7)
 
 
+class ContestedSection(Model):
+    index: str
+    course_code: str
+    course_title: str
+    section_number: str
+    campus: str
+    openings: int
+    median_open_seconds: int | None
+    timed_closures: int
+
+
+class ContestedCourse(Model):
+    course_code: str
+    course_title: str
+    openings: int
+    # Distinct sections of the course that opened.
+    sections: int
+    median_open_seconds: int | None
+    timed_closures: int
+
+
+class SubjectOption(Model):
+    code: str
+    name: str | None
+    openings: int
+
+
+class CampusOption(Model):
+    code: str
+    openings: int
+
+
+class Contested(Model):
+    term: str
+    period: Literal["day", "week", "month"]
+    # period: the current day, week or month; term: since tracking began.
+    span: Literal["period", "term"]
+    as_of: datetime
+    start: datetime | None
+    end: datetime | None
+    campus: str | None
+    subject: str | None
+    most_openings: list[ContestedSection]
+    # Lowest median open time, among sections with at least three timed closures.
+    fastest: list[ContestedSection]
+    courses: list[ContestedCourse]
+    # Filter choices with openings in the span; each honors the other filter.
+    subjects: list[SubjectOption]
+    campuses: list[CampusOption]
+
+
 class Health(Model):
     status: Literal["ok"]

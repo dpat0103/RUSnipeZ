@@ -9,6 +9,8 @@ tracking began never count as openings.
 
 from __future__ import annotations
 
+import gzip
+import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -384,6 +386,8 @@ LOCAL_TZ = "America/New_York"
 EASTERN = ZoneInfo(LOCAL_TZ)
 # Thresholds for "share of seats gone within", in seconds.
 GONE_WITHIN = (60, 300, 1800)
+# Timed closures a section needs before it can rank among the fastest.
+MIN_TIMED = 3
 
 
 def period_start(local: datetime, period: str) -> datetime:
@@ -464,10 +468,7 @@ async def insights(
     tracking_since = await session.scalar(
         select(TermRow.tracking_started_at).where(TermRow.code == term)
     )
-    last_check = await session.scalar(
-        select(func.max(Poll.finished_at)).where(Poll.term == term, Poll.status != "error")
-    )
-    as_of = min(now, last_check) if last_check is not None else now
+    as_of = await _as_of(session, term, now)
 
     current_start = period_start(eastern(as_of), period)
     current = await _period_summary(
@@ -540,6 +541,186 @@ async def insights(
         "overall": overall,
         "buckets": buckets,
         "openings_by_weekday_hour": week,
+    }
+
+
+async def _as_of(session: AsyncSession, term: str, now: datetime) -> datetime:
+    """The term's last successful check, or now before the first one."""
+    last_check = await session.scalar(
+        select(func.max(Poll.finished_at)).where(Poll.term == term, Poll.status != "error")
+    )
+    return min(now, last_check) if last_check is not None else now
+
+
+# Subject code -> name per term, keyed by the catalogs' ETags so a catalog
+# sync refreshes it. Names live only in the catalog payloads.
+_subject_cache: dict[str, tuple[tuple[str, ...], dict[str, str]]] = {}
+
+
+async def subject_names(session: AsyncSession, term: str) -> dict[str, str]:
+    catalogs = (
+        await session.execute(
+            select(Catalog.campus, Catalog.etag)
+            .where(Catalog.term == term)
+            .order_by(Catalog.campus)
+        )
+    ).all()
+    etags = tuple(etag for _, etag in catalogs)
+    cached = _subject_cache.get(term)
+    if cached and cached[0] == etags:
+        return cached[1]
+    names: dict[str, str] = {}
+    for payload in await session.scalars(select(Catalog.payload_gzip).where(Catalog.term == term)):
+        for course in json.loads(gzip.decompress(payload))["courses"]:
+            if course.get("subjectName"):
+                names.setdefault(course["subject"], course["subjectName"])
+    _subject_cache[term] = (etags, names)
+    return names
+
+
+async def contested(
+    session: AsyncSession,
+    term: str,
+    period: str,
+    span: str,
+    now: datetime,
+    *,
+    precise_window: float,
+    campus: str | None = None,
+    subject: str | None = None,
+    limit: int = 15,
+) -> dict:
+    """Sections and courses that open most often, and sections whose seats go fastest.
+
+    ``span`` is ``period`` (the current Eastern day, week or month, as on the
+    rest of Insights) or ``term`` (everything since tracking began). Only
+    openings of cataloged sections count, since the rest have no names.
+    "Fastest" needs at least ``MIN_TIMED`` precisely timed closures, so one
+    lucky 30-second closure does not top the list.
+    """
+    as_of = await _as_of(session, term, now)
+    params: dict = {"term": term, "as_of": as_of, "limit": limit, "min_timed": MIN_TIMED}
+    window = "true"
+    start = end = None
+    if span == "period":
+        start = period_start(eastern(as_of), period)
+        end = next_period(start, period)
+        params.update(start=start, end=end)
+        window = (
+            f"opened_at AT TIME ZONE '{LOCAL_TZ}' >= CAST(:start AS timestamp) "
+            f"AND opened_at AT TIME ZONE '{LOCAL_TZ}' < CAST(:end AS timestamp)"
+        )
+    campus_filter = "true"
+    if campus:
+        params["campus"] = campus
+        campus_filter = "s.campus = :campus"
+    subject_filter = "true"
+    if subject:
+        params["subject"] = subject
+        subject_filter = "split_part(s.course_code, ':', 2) = :subject"
+
+    base = f"""
+        WITH o AS (
+            SELECT index,
+                   CASE WHEN {_completed(precise_window)}
+                        THEN extract(epoch FROM closed_at - opened_at) END AS open_seconds
+              FROM openings
+             WHERE term = :term AND {OBSERVED} AND opened_at <= :as_of AND {window}
+        ),
+        base AS (
+            SELECT o.index, o.open_seconds, s.campus, s.course_code, s.course_title,
+                   s.section_number, split_part(s.course_code, ':', 2) AS subject
+              FROM o
+              JOIN sections s ON s.term = :term AND s.index = o.index
+             WHERE {{filters}}
+        )
+    """
+    filtered = base.replace("{filters}", f"{campus_filter} AND {subject_filter}")
+
+    section_columns = """
+        index, min(course_code) AS course_code, min(course_title) AS course_title,
+        min(section_number) AS section_number, min(campus) AS campus,
+        count(*) AS openings,
+        percentile_cont(0.5) WITHIN GROUP (ORDER BY open_seconds) AS median_seconds,
+        count(open_seconds) AS timed
+    """
+    most = await session.execute(
+        text(f"""{filtered}
+            SELECT {section_columns} FROM base GROUP BY index
+             ORDER BY openings DESC, index LIMIT :limit"""),
+        params,
+    )
+    fastest = await session.execute(
+        text(f"""{filtered}
+            SELECT {section_columns} FROM base GROUP BY index
+            HAVING count(open_seconds) >= :min_timed
+             ORDER BY median_seconds, openings DESC, index LIMIT :limit"""),
+        params,
+    )
+    courses = await session.execute(
+        text(f"""{filtered}
+            SELECT course_code, min(course_title) AS course_title, count(*) AS openings,
+                   count(DISTINCT index) AS sections,
+                   percentile_cont(0.5) WITHIN GROUP (ORDER BY open_seconds) AS median_seconds,
+                   count(open_seconds) AS timed
+              FROM base GROUP BY course_code
+             ORDER BY openings DESC, course_code LIMIT :limit"""),
+        params,
+    )
+    # Filter choices: each list honors the other filter, not its own.
+    names = await subject_names(session, term)
+    subjects = await session.execute(
+        text(f"""{base.replace("{filters}", campus_filter)}
+            SELECT subject, count(*) AS openings FROM base
+             GROUP BY subject ORDER BY openings DESC, subject"""),
+        params,
+    )
+    campuses = await session.execute(
+        text(f"""{base.replace("{filters}", subject_filter)}
+            SELECT campus, count(*) AS openings FROM base
+             GROUP BY campus ORDER BY openings DESC, campus"""),
+        params,
+    )
+
+    def section_row(row) -> dict:
+        return {
+            "index": row.index,
+            "course_code": row.course_code,
+            "course_title": row.course_title,
+            "section_number": row.section_number,
+            "campus": row.campus,
+            "openings": row.openings,
+            "median_open_seconds": _seconds(row.median_seconds),
+            "timed_closures": row.timed,
+        }
+
+    return {
+        "term": term,
+        "period": period,
+        "span": span,
+        "as_of": as_of,
+        "start": from_eastern(start) if start is not None else None,
+        "end": from_eastern(end) if end is not None else None,
+        "campus": campus,
+        "subject": subject,
+        "most_openings": [section_row(row) for row in most],
+        "fastest": [section_row(row) for row in fastest],
+        "courses": [
+            {
+                "course_code": row.course_code,
+                "course_title": row.course_title,
+                "openings": row.openings,
+                "sections": row.sections,
+                "median_open_seconds": _seconds(row.median_seconds),
+                "timed_closures": row.timed,
+            }
+            for row in courses
+        ],
+        "subjects": [
+            {"code": row.subject, "name": names.get(row.subject), "openings": row.openings}
+            for row in subjects
+        ],
+        "campuses": [{"code": row.campus, "openings": row.openings} for row in campuses],
     }
 
 

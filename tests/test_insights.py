@@ -231,3 +231,87 @@ def test_periods_follow_eastern_wall_clock() -> None:
     # The day the clocks change is 25 hours long.
     day = datetime(2026, 11, 1)
     assert from_eastern(next_period(day, "day")) - from_eastern(day) == timedelta(hours=25)
+
+
+async def seed_contested(sessions) -> None:
+    from rusnipez.services.catalog import store_catalog
+    from tests.conftest import course
+
+    await seed(sessions)
+    await store_catalog(
+        sessions,
+        Term.parse("12027"),
+        "NB",
+        [
+            course("01:198:111", "INTRO COMPUTER SCI", ("10001", "01"), ("10002", "02")),
+            course("01:355:101", "COLLEGE WRITING", ("10003", "01")),
+        ],
+    )
+    async with sessions.begin() as session:
+        # 10001 also opens three times on Monday morning, gone in 30-50 s.
+        session.add_all(
+            opening(datetime(2026, 11, 16, 13, minute, tzinfo=UTC), open_for=seconds)
+            for minute, seconds in ((10, 30), (20, 40), (30, 50))
+        )
+
+
+def ranked(rows: list[dict]) -> list[tuple[str, int]]:
+    return [(row["index"], row["openings"]) for row in rows]
+
+
+async def test_contested_over_the_whole_term(api, sessions) -> None:
+    await seed_contested(sessions)
+    response = await api.get("/api/v1/terms/12027/insights/contested")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "public, max-age=120, s-maxage=300"
+    body = response.json()
+    assert body["span"] == "term" and body["start"] is None
+    # 10004 opened but was never cataloged, so it has no name to show.
+    assert ranked(body["mostOpenings"]) == [("10001", 4), ("10002", 1), ("10003", 1)]
+    top = body["mostOpenings"][0]
+    assert top == {
+        "index": "10001",
+        "courseCode": "01:198:111",
+        "courseTitle": "INTRO COMPUTER SCI",
+        "sectionNumber": "01",
+        "campus": "NB",
+        "openings": 4,
+        "medianOpenSeconds": round(42.5),
+        "timedClosures": 4,
+    }
+    # Only 10001 has the three timed closures needed to rank as fastest.
+    assert ranked(body["fastest"]) == [("10001", 4)]
+    assert [(c["courseCode"], c["openings"], c["sections"]) for c in body["courses"]] == [
+        ("01:198:111", 5, 2),
+        ("01:355:101", 1, 1),
+    ]
+    assert body["subjects"] == [
+        {"code": "198", "name": "Test Subject", "openings": 5},
+        {"code": "355", "name": "Test Subject", "openings": 1},
+    ]
+    assert body["campuses"] == [{"code": "NB", "openings": 6}]
+
+
+async def test_contested_this_period_and_filters(api, sessions) -> None:
+    await seed_contested(sessions)
+    today = (await api.get("/api/v1/terms/12027/insights/contested?span=period")).json()
+    assert today["start"] == "2026-11-16T05:00:00Z"
+    assert ranked(today["mostOpenings"]) == [("10001", 3), ("10003", 1)]
+
+    writing = (await api.get("/api/v1/terms/12027/insights/contested?subject=355")).json()
+    assert ranked(writing["mostOpenings"]) == [("10003", 1)]
+    # Subject choices ignore the subject filter, so the others stay selectable.
+    assert [s["code"] for s in writing["subjects"]] == ["198", "355"]
+    assert writing["campuses"] == [{"code": "NB", "openings": 1}]
+
+    newark = (await api.get("/api/v1/terms/12027/insights/contested?campus=NK")).json()
+    assert newark["mostOpenings"] == [] and newark["courses"] == [] and newark["subjects"] == []
+    assert newark["campuses"] == [{"code": "NB", "openings": 6}]
+
+
+async def test_contested_rejects_bad_filters(api) -> None:
+    base = "/api/v1/terms/12027/insights/contested"
+    assert (await api.get(f"{base}?campus=XX")).status_code == 422
+    assert (await api.get(f"{base}?subject=19")).status_code == 422
+    assert (await api.get(f"{base}?span=year")).status_code == 422
+    assert (await api.get("/api/v1/terms/12099/insights/contested")).status_code == 404
