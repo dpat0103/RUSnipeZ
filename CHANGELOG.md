@@ -7,6 +7,8 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+## [3.10.0] - 2026-12-07
+
 ### Added
 
 - An **Insights** page at `/insights`, in the nav and linked under the Live tiles. Switch
@@ -28,8 +30,7 @@ add features. Each version is also a GitHub release with the same notes.
   one bucket per period since tracking began, this period and the one before it, the whole
   term, the median and quartiles of open time, the share of seats gone within 1, 5 and 30
   minutes, and openings by weekday and hour. It also answers for terms that are no longer
-  checked, cached for days since their numbers no longer change. The Insights page will be
-  built on it. (#104)
+  checked, cached for days since their numbers no longer change. (#104)
 
 ## [3.9.1] - 2026-12-06
 
@@ -199,7 +200,8 @@ add features. Each version is also a GitHub release with the same notes.
   labeled.
 - Runs on a GCP VM behind Caddy, with a budget kill switch, egress cap and nightly backups.
 
-[Unreleased]: https://github.com/dpat0103/RUSnipeZ/compare/v3.9.1...HEAD
+[Unreleased]: https://github.com/dpat0103/RUSnipeZ/compare/v3.10.0...HEAD
+[3.10.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.9.1...v3.10.0
 [3.9.1]: https://github.com/dpat0103/RUSnipeZ/compare/v3.9.0...v3.9.1
 [3.9.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.7.0...v3.8.0
