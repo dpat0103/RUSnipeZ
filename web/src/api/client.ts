@@ -3,6 +3,8 @@ import type {
   Catalog,
   Events,
   HistorySummary,
+  InsightPeriod,
+  Insights,
   Meta,
   OpenSections,
   SectionHistory,
@@ -64,6 +66,8 @@ export const api = {
     get<HistorySummary>(`/v1/terms/${term}/history`, signal),
   section: (term: string, index: string, signal?: AbortSignal) =>
     get<SectionHistory>(`/v1/terms/${term}/sections/${index}`, signal),
+  insights: (term: string, period: InsightPeriod, signal?: AbortSignal) =>
+    get<Insights>(`/v1/terms/${term}/insights?period=${period}`, signal),
   catalog: (term: string, campus: Campus, signal?: AbortSignal) =>
     get<Catalog>(`/v1/terms/${term}/catalogs/${campus}`, signal),
 };

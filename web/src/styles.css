@@ -229,6 +229,19 @@ select {
   transition: background 0.15s, color 0.15s;
 }
 
+/* Four items fit a 375px phone with tighter padding; narrower screens scroll
+   the row sideways without showing a scrollbar. */
+@media (max-width: 480px) {
+  .nav {
+    gap: 2px;
+    scrollbar-width: none;
+  }
+
+  .nav a {
+    padding: 6px 10px;
+  }
+}
+
 .nav a:hover {
   background: var(--surface-2);
   color: var(--text);
@@ -3366,4 +3379,259 @@ a.index:hover {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* -------------------------------------------------------------- insights */
+
+.period-tabs {
+  margin: 4px 0 0;
+}
+
+/* Three tiles fill a row on desktop; on phones the last one spans both columns. */
+@media (max-width: 759px) {
+  .tiles-three > .tile:last-child {
+    grid-column: span 2;
+  }
+}
+
+.finished-note {
+  max-width: 62ch;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--spn);
+  border-radius: var(--radius-sm);
+  background: var(--spn-soft);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.panel-body {
+  padding: 16px 18px 18px;
+}
+
+.insight-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+@media (min-width: 900px) {
+  .insight-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.insight-chart {
+  margin: 0;
+}
+
+.chart-readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  min-height: 1.5em;
+  margin: 0 0 10px;
+  color: var(--text-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-readout strong {
+  color: var(--text);
+}
+
+.bucket-bars {
+  display: flex;
+  align-items: stretch;
+  height: 160px;
+  border-bottom: 1px solid var(--border);
+  outline-offset: 4px;
+}
+
+.bucket-bar {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  min-width: 0;
+  padding: 0 1px;
+  cursor: pointer;
+}
+
+.bucket-fill {
+  width: 100%;
+  max-width: 28px;
+  margin: 0 auto;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(var(--logo-cyan), var(--logo-sky));
+}
+
+.bucket-bar[data-active] .bucket-fill {
+  background: var(--accent);
+}
+
+.bucket-bar[data-active] {
+  background: var(--accent-soft);
+  border-radius: 4px 4px 0 0;
+}
+
+.chart-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.heatmap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  outline-offset: 4px;
+}
+
+.heatmap-row {
+  display: grid;
+  grid-template-columns: 34px repeat(24, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.heatmap-day {
+  align-self: center;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.heatmap-cell {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) var(--level), var(--surface));
+  cursor: pointer;
+}
+
+.heatmap-cell[data-empty] {
+  background: var(--surface-2);
+}
+
+.heatmap-cell[data-active] {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+.heatmap-axis {
+  padding-left: 36px;
+}
+
+.chart-summary {
+  margin: 12px 0 0;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.chart-table {
+  margin-top: 12px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.chart-table summary {
+  cursor: pointer;
+}
+
+.chart-table table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-table th,
+.chart-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+
+.chart-table th[scope="row"],
+.chart-table thead th:first-child {
+  text-align: left;
+}
+
+.table-scroll {
+  max-height: 320px;
+  overflow: auto;
+}
+
+.durations {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.duration-figures {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 0;
+}
+
+.duration-figures dt {
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.duration-figures dd {
+  margin: 2px 0 0;
+  font: 800 20px / 1.15 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.meters {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meters li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+}
+
+.meter-label {
+  font-weight: 700;
+}
+
+.meter-value {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.meter-track {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+
+.meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--open);
+}
+
+.meter-note {
+  grid-column: 1 / -1;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.more-insights {
+  font-weight: 700;
 }

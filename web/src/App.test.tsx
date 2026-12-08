@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "./App";
 import { createQueryClient } from "./api/queryClient";
-import type { Catalog, Events, HistorySummary, Meta, OpenSections, SectionHistory, Stats } from "./api/types";
+import type { Catalog, Events, HistorySummary, Insights, Meta, OpenSections, SectionHistory, Stats } from "./api/types";
 
 const NOW = "2026-11-16T14:10:00Z";
 
@@ -16,6 +16,7 @@ const meta: Meta = {
     { code: "12027", name: "Spring 2027", catalogs: [], lastPollAt: NOW, openCount: 1 },
     { code: "02027", name: "Winter 2027", catalogs: [], lastPollAt: NOW, openCount: 0 },
   ],
+  pastTerms: [{ code: "92026", name: "Fall 2026", trackingSince: "2026-09-01T12:00:00Z" }],
 };
 
 const stats: Stats = {
@@ -155,6 +156,41 @@ const section: SectionHistory = {
   recent: [],
 };
 
+const gone = (shares: [number, number | null, number][]) =>
+  shares.map(([seconds, share, samples]) => ({ seconds, share, samples }));
+
+const summary = {
+  openings: 0, medianOpenSeconds: null, openSecondsP25: null, openSecondsP75: null, timedClosures: 0,
+  goneWithin: gone([[60, null, 0], [300, null, 0], [1800, null, 0]]),
+};
+
+function insightsFor(term: string, period: Insights["period"], finished = false): Insights {
+  const grid = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
+  grid[1]![9] = 30; // Tuesday 9 AM
+  grid[3]![14] = 10;
+  return {
+    term, period, finished, timezone: "America/New_York",
+    asOf: finished ? "2026-09-01T16:00:00Z" : NOW,
+    trackingSince: "2026-11-14T15:00:00Z",
+    current: {
+      ...summary, start: "2026-11-16T05:00:00Z", end: "2026-11-17T05:00:00Z", openings: 42,
+      medianOpenSeconds: 300, openSecondsP25: 120, openSecondsP75: 1500, timedClosures: 20,
+      goneWithin: gone([[60, 0.05, 40], [300, 0.5, 40], [1800, 0.8, 40]]),
+    },
+    previous: { ...summary, start: "2026-11-15T05:00:00Z", end: "2026-11-16T05:00:00Z", openings: 30 },
+    overall: {
+      ...summary, start: null, end: null, openings: 72, medianOpenSeconds: 1020, openSecondsP25: 120,
+      openSecondsP75: 14940, timedClosures: 50, goneWithin: gone([[60, 0.04, 60], [300, 0.325, 60], [1800, 0.5, 60]]),
+    },
+    buckets: [
+      { start: "2026-11-14T05:00:00Z", openings: 0, medianOpenSeconds: null, timedClosures: 0 },
+      { start: "2026-11-15T05:00:00Z", openings: 30, medianOpenSeconds: 600, timedClosures: 30 },
+      { start: "2026-11-16T05:00:00Z", openings: 42, medianOpenSeconds: 300, timedClosures: 20 },
+    ],
+    openingsByWeekdayHour: grid,
+  };
+}
+
 let catalogBody: Catalog = catalog;
 let openBody: OpenSections = open;
 
@@ -178,6 +214,9 @@ const ROUTES: [RegExp, () => unknown][] = [
     () => ({ ...section, index: "25699", sectionNumber: "90", removedAt: "2026-11-14T16:00:00Z", lastSeenOpenAt: "2026-11-13T15:00:00Z" }),
   ],
   [/\/api\/v1\/terms\/12027\/catalogs\/NB$/, () => catalogBody],
+  [/\/api\/v1\/terms\/12027\/insights\?period=day$/, () => insightsFor("12027", "day")],
+  [/\/api\/v1\/terms\/12027\/insights\?period=week$/, () => ({ ...insightsFor("12027", "week"), current: { ...insightsFor("12027", "week").current, openings: 99 } })],
+  [/\/api\/v1\/terms\/92026\/insights\?period=day$/, () => insightsFor("92026", "day", true)],
 ];
 
 function renderAt(path: string, client = createQueryClient()) {
@@ -585,6 +624,67 @@ describe("discord preview", () => {
     } finally {
       localStorage.clear();
     }
+  });
+});
+
+describe("insights page", () => {
+  it("shows the selected period, the charts and an honest in-progress comparison", async () => {
+    renderAt("/insights");
+    expect(await screen.findByRole("heading", { name: "Insights · Spring 2027" })).toBeInTheDocument();
+    const tiles = within(await screen.findByLabelText("Selected period statistics"));
+    expect(tiles.getByText("Openings today")).toBeInTheDocument();
+    expect(tiles.getByText("42")).toBeInTheDocument();
+    // Today is not over, so no percentage against a whole day.
+    expect(tiles.getByText("so far · 30 yesterday")).toBeInTheDocument();
+    expect(tiles.getByText("≈ 5 min")).toBeInTheDocument();
+    expect(tiles.getByText("50.0%")).toBeInTheDocument();
+
+    expect(screen.getByRole("heading", { name: "Openings by day" })).toBeInTheDocument();
+    expect(screen.getByText("Nov 16", { selector: ".chart-readout strong" })).toBeInTheDocument(); // the latest day
+    expect(screen.getByText("Gone within 30 minutes")).toBeInTheDocument();
+    expect(screen.getByText("50.0%", { selector: ".meter-value" })).toBeInTheDocument();
+    expect(screen.getByText(/Busiest day:/)).toHaveTextContent("Busiest day: Tue (75.0%). Busiest hour: 9 AM (75.0%).");
+  });
+
+  it("switches to weekly figures and keeps the period in the URL", async () => {
+    const user = userEvent.setup();
+    renderAt("/insights");
+    await screen.findByText("Openings today");
+    await user.click(screen.getByRole("tab", { name: "Week" }));
+    expect(await screen.findByText("Openings this week")).toBeInTheDocument();
+    expect(screen.getByText("99")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("heading", { name: "Openings by week" })).toBeInTheDocument();
+  });
+
+  it("moves through the bars with the arrow keys", async () => {
+    const user = userEvent.setup();
+    renderAt("/insights");
+    const chart = await screen.findByRole("img", { name: /Openings per day/ });
+    chart.focus();
+    await user.keyboard("{ArrowLeft}");
+    expect(screen.getByText("Nov 15", { selector: ".chart-readout strong" })).toBeInTheDocument();
+    expect(screen.getByText("median open ≈ 10 min")).toBeInTheDocument();
+  });
+
+  it("offers past terms only on the insights page, without a live status", async () => {
+    renderAt("/insights?term=92026");
+    expect(await screen.findByRole("heading", { name: "Insights · Fall 2026" })).toBeInTheDocument();
+    expect(await screen.findByRole("note")).toHaveTextContent("Fall 2026 is no longer being checked");
+    expect(screen.getByText("Openings last day tracked")).toBeInTheDocument();
+    expect(screen.getByText("+40% vs the day before (30)")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Past terms" })).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "" })).toBeNull();
+    expect(screen.queryByText(/checked .* ago/)).not.toBeInTheDocument();
+  });
+
+  it("is linked from the live page and the nav", async () => {
+    renderAt("/?term=92026");
+    // A past term means nothing to the live page; it falls back to the default.
+    expect(await screen.findByRole("heading", { name: "Latest changes · Spring 2027" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Past terms" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /More insights/ })).toHaveAttribute("href", "/insights");
+    expect(screen.getByRole("link", { name: "Insights" })).toHaveAttribute("href", "/insights?term=92026");
   });
 });
 

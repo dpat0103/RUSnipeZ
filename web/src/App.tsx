@@ -4,12 +4,14 @@ import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router";
 import { createQueryClient } from "./api/queryClient";
 import { Layout } from "./components/Layout";
 import { HowPage } from "./pages/HowPage";
+import { InsightsPage } from "./pages/InsightsPage";
 import { LivePage } from "./pages/LivePage";
 import { SearchPage } from "./pages/SearchPage";
 
 const TITLES: Record<string, string> = {
   "/": "RU SnipeZ · Live Rutgers open seats",
   "/search": "Search sections · RU SnipeZ",
+  "/insights": "Insights · RU SnipeZ",
   "/how-it-works": "How it works · RU SnipeZ",
 };
 
@@ -40,6 +42,7 @@ export function AppRoutes() {
         <Route element={<Layout />}>
           <Route index element={<LivePage />} />
           <Route path="search" element={<SearchPage />} />
+          <Route path="insights" element={<InsightsPage />} />
           <Route path="how-it-works" element={<HowPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>

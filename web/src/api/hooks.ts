@@ -1,6 +1,6 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { api, serverNow } from "./client";
-import type { Campus, Meta, OpenSections } from "./types";
+import type { Campus, InsightPeriod, Meta, OpenSections } from "./types";
 
 // Refresh intervals follow the server's 30 second polling cadence.
 const LIVE_MS = 15_000;
@@ -87,6 +87,18 @@ export function useHistory(term: string | undefined) {
     queryFn: ({ signal }) => api.history(term!, signal),
     enabled: Boolean(term),
     refetchInterval: HISTORY_MS,
+  });
+}
+
+// Insights sum a whole term and the CDN holds them for minutes.
+const INSIGHTS_MS = 5 * 60_000;
+
+export function useInsights(term: string | undefined, period: InsightPeriod) {
+  return useQuery({
+    queryKey: ["insights", term, period],
+    queryFn: ({ signal }) => api.insights(term!, period, signal),
+    enabled: Boolean(term),
+    refetchInterval: INSIGHTS_MS,
   });
 }
 

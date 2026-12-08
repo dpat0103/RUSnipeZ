@@ -1,4 +1,4 @@
-import type { Meeting } from "../api/types";
+import type { InsightPeriod, Meeting } from "../api/types";
 import { LOCATION_NAMES } from "./config";
 
 const number = new Intl.NumberFormat("en-US");
@@ -98,7 +98,8 @@ export function duration(seconds: number): string {
   if (seconds < 90) return `${Math.round(seconds)} sec`;
   const minutes = Math.round(seconds / 60);
   if (minutes < 90) return `${minutes} min`;
-  return `${(seconds / 3600).toFixed(1)} hr`;
+  if (seconds < 48 * 3600) return `${(seconds / 3600).toFixed(1)} hr`;
+  return `${(seconds / 86400).toFixed(1)} days`;
 }
 
 /** Rutgers prerequisite notes contain markup such as <em>; show plain text only. */
@@ -108,6 +109,16 @@ export function plainText(html: string): string {
     .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/** "Nov 14", "Week of Nov 9" or "November 2026", in Eastern time. */
+export function periodLabel(iso: string, period: InsightPeriod): string {
+  const date = new Date(iso);
+  if (period === "month") {
+    return date.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "America/New_York" });
+  }
+  const day = date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+  return period === "week" ? `Week of ${day}` : day;
 }
 
 export function hourLabel(hour: number): string {

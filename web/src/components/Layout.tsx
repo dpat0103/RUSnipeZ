@@ -8,12 +8,13 @@ import { LiveStatus } from "./LiveStatus";
 const NAV = [
   { to: "/", label: "Live" },
   { to: "/search", label: "Search" },
+  { to: "/insights", label: "Insights" },
   { to: "/how-it-works", label: "How it works" },
 ];
 
 export function Layout() {
   const meta = useMeta();
-  const { term, info, terms, setTerm } = useTerm();
+  const { term, info, terms, pastTerms, past, setTerm } = useTerm();
   const [params] = useSearchParams();
   // Keep the chosen term when moving between pages.
   const termQuery = params.get("term") ? `?term=${params.get("term")}` : "";
@@ -35,7 +36,7 @@ export function Layout() {
               ))}
             </nav>
             <div className="header-end">
-              {terms.length > 1 && term && (
+              {terms.length + pastTerms.length > 1 && term && (
                 <label className="term-select">
                   <span className="visually-hidden">Term</span>
                   <select value={term} onChange={(e) => setTerm(e.target.value)}>
@@ -44,10 +45,22 @@ export function Layout() {
                         {t.name ?? t.code}
                       </option>
                     ))}
+                    {pastTerms.length > 0 && (
+                      <optgroup label="Past terms">
+                        {pastTerms.map((t) => (
+                          <option key={t.code} value={t.code}>
+                            {t.name ?? t.code}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                   </select>
                 </label>
               )}
-              <LiveStatus lastPollAt={meta.data ? (info?.lastPollAt ?? null) : undefined} error={meta.isError} />
+              {/* A past term is no longer checked, so there is no live status to show. */}
+              {!past && (
+                <LiveStatus lastPollAt={meta.data ? (info?.lastPollAt ?? null) : undefined} error={meta.isError} />
+              )}
             </div>
           </div>
         </header>

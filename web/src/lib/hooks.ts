@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 import { serverNow } from "../api/client";
 import { useMeta } from "../api/hooks";
-import type { TermInfo } from "../api/types";
+import type { PastTerm, TermInfo } from "../api/types";
+
+/** Pages that can show terms that are no longer checked. */
+export const PAST_TERM_PAGES = new Set(["/insights"]);
 
 /** Current time by the server's clock, refreshed on an interval, for "12s ago" labels. */
 export function useNow(intervalMs = 1000): number {
@@ -16,19 +19,25 @@ export function useNow(intervalMs = 1000): number {
 
 /**
  * The selected term lives in the URL (?term=12027) so every view is shareable.
- * An unknown or missing term falls back to the server's default.
+ * An unknown or missing term falls back to the server's default. Past terms
+ * count only on pages that can show them; elsewhere they fall back too.
  */
 export function useTerm(): {
   term: string | undefined;
   info: TermInfo | undefined;
   terms: TermInfo[];
+  pastTerms: PastTerm[];
+  past: PastTerm | undefined;
   setTerm: (code: string) => void;
 } {
   const { data } = useMeta();
   const [params, setParams] = useSearchParams();
+  const { pathname } = useLocation();
   const terms = data?.terms ?? [];
+  const pastTerms = PAST_TERM_PAGES.has(pathname) ? (data?.pastTerms ?? []) : [];
   const requested = params.get("term");
-  const term = terms.some((t) => t.code === requested) ? requested! : data?.defaultTerm;
+  const known = [...terms, ...pastTerms].some((t) => t.code === requested);
+  const term = known ? requested! : data?.defaultTerm;
 
   const setTerm = (code: string) =>
     setParams(
@@ -41,5 +50,12 @@ export function useTerm(): {
       { replace: true },
     );
 
-  return { term, info: terms.find((t) => t.code === term), terms, setTerm };
+  return {
+    term,
+    info: terms.find((t) => t.code === term),
+    terms,
+    pastTerms,
+    past: pastTerms.find((t) => t.code === term),
+    setTerm,
+  };
 }

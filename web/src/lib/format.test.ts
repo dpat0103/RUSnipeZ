@@ -36,6 +36,7 @@ describe("format", () => {
     expect(duration(45)).toBe("45 sec");
     expect(duration(360)).toBe("6 min");
     expect(duration(7200)).toBe("2.0 hr");
+    expect(duration(1_799_053)).toBe("20.8 days");
     expect(formatPercent(1)).toBe("100%");
     expect(formatPercent(0.9871)).toBe("98.7%");
     expect(hourLabel(0)).toBe("12 AM");

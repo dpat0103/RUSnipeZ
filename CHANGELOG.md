@@ -9,6 +9,15 @@ add features. Each version is also a GitHub release with the same notes.
 
 ### Added
 
+- An **Insights** page at `/insights`, in the nav and linked under the Live tiles. Switch
+  between Day, Week and Month to see openings so far this period next to the last one, the
+  median time seats stay open, and the share gone within 5 minutes; openings per day, week
+  or month since tracking began; how long seats stay open over the whole term (median,
+  middle half, and the share gone within 1, 5 and 30 minutes); and a weekday-by-hour chart
+  of when seats open, with the busiest day and hour. Every chart works with a mouse, touch
+  or the arrow keys and has a table view. Terms that are no longer checked stay viewable
+  under "Past terms" in the term picker. (#104)
+- `GET /api/v1/meta` lists `pastTerms`: terms tracked before but no longer checked. (#104)
 - `GET /api/v1/terms/{term}/insights?period=day|week|month`: openings and how long seats
   stay open for one term, grouped by Eastern day, week (from Monday) or month. It returns
   one bucket per period since tracking began, this period and the one before it, the whole

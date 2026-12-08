@@ -86,7 +86,10 @@ export function LivePage() {
           {info.name ?? term} only, all campuses including off-campus locations
           {stats.data?.trackingSince &&
             ` · ${plural(stats.data.openingsTotal, "opening")} recorded since ${dateTime(stats.data.trackingSince)}`}
-          .
+          .{" "}
+          <Link className="more-insights" to={{ pathname: "/insights", search: term && term !== terms[0]?.code ? `?term=${term}` : "" }}>
+            More insights by day, week and month →
+          </Link>
         </p>
       )}
 

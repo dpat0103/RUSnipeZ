@@ -10,6 +10,7 @@ const meta = (lastPollAt: string | null): Meta => ({
     { code: "12027", name: "Spring 2027", catalogs: [], lastPollAt, openCount: 0 },
     { code: "02027", name: "Winter 2027", catalogs: [], lastPollAt: null, openCount: 0 },
   ],
+  pastTerms: [],
 });
 
 describe("nextMetaRefetch", () => {

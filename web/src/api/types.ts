@@ -18,10 +18,18 @@ export interface TermInfo {
   openCount: number;
 }
 
+export interface PastTerm {
+  code: string;
+  name: string | null;
+  trackingSince: string;
+}
+
 export interface Meta {
   defaultTerm: string;
   pollSeconds: number;
   terms: TermInfo[];
+  /** Terms no longer checked, newest first. Only the Insights page shows them. */
+  pastTerms: PastTerm[];
 }
 
 export interface Stats {
@@ -42,6 +50,50 @@ export interface Stats {
   /** Seconds from the check that saw a seat open to the alert being delivered. */
   medianAlertSeconds7d: number | null;
   gotInTotal: number;
+}
+
+export type InsightPeriod = "day" | "week" | "month";
+
+export interface GoneWithin {
+  seconds: number;
+  /** Share of precisely timed openings gone within `seconds`, of `samples` whose outcome is known. */
+  share: number | null;
+  samples: number;
+}
+
+export interface PeriodSummary {
+  /** Bounds of the Eastern day, week or month; null for the whole term. */
+  start: string | null;
+  end: string | null;
+  openings: number;
+  medianOpenSeconds: number | null;
+  openSecondsP25: number | null;
+  openSecondsP75: number | null;
+  timedClosures: number;
+  goneWithin: GoneWithin[];
+}
+
+export interface InsightBucket {
+  start: string;
+  openings: number;
+  medianOpenSeconds: number | null;
+  timedClosures: number;
+}
+
+export interface Insights {
+  term: string;
+  period: InsightPeriod;
+  timezone: string;
+  /** The term's last successful check; for a finished term, when tracking stopped. */
+  asOf: string;
+  trackingSince: string | null;
+  finished: boolean;
+  current: PeriodSummary;
+  previous: PeriodSummary | null;
+  overall: PeriodSummary;
+  buckets: InsightBucket[];
+  /** Seven rows, Monday first, of 24 Eastern hours. */
+  openingsByWeekdayHour: number[][];
 }
 
 export interface OpenSections {
