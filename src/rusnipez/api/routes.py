@@ -71,6 +71,7 @@ async def meta(session: SessionDep, settings: SettingsDep, response: Response) -
         "default_term": settings.active_terms[0],
         "poll_seconds": settings.poll_seconds,
         "terms": await reports.term_overview(session, settings.active_terms),
+        "past_terms": await reports.past_terms(session, settings.active_terms),
     }
 
 

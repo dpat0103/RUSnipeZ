@@ -233,6 +233,19 @@ async def term_overview(session: AsyncSession, terms: list[str]) -> list[dict]:
     ]
 
 
+async def past_terms(session: AsyncSession, active: list[str]) -> list[dict]:
+    """Terms tracked before but no longer checked, newest first."""
+    rows = await session.execute(
+        select(TermRow.code, TermRow.name, TermRow.tracking_started_at)
+        .where(TermRow.code.not_in(active), TermRow.tracking_started_at.is_not(None))
+        .order_by(TermRow.tracking_started_at.desc())
+    )
+    return [
+        {"code": row.code, "name": row.name, "tracking_since": row.tracking_started_at}
+        for row in rows
+    ]
+
+
 async def service_stats(
     session: AsyncSession, terms: list[str], now: datetime, *, precise_window: float
 ) -> dict:

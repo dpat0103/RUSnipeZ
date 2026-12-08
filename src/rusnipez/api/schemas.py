@@ -34,10 +34,18 @@ class TermInfo(Model):
     open_count: int
 
 
+class PastTerm(Model):
+    code: str
+    name: str | None
+    tracking_since: datetime
+
+
 class Meta(Model):
     default_term: str
     poll_seconds: float
     terms: list[TermInfo]
+    # Terms no longer checked, newest first. Only Insights serves them.
+    past_terms: list[PastTerm]
 
 
 class OpenSections(Model):

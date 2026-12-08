@@ -55,6 +55,31 @@ async def test_meta_lists_active_terms_in_priority_order(api, sessions) -> None:
         "lastPollAt": None,
         "openCount": 0,
     }
+    assert body["pastTerms"] == []
+
+
+async def test_meta_lists_past_terms_newest_first(api, sessions) -> None:
+    from sqlalchemy import update
+
+    from rusnipez.db.models import TermRow
+    from rusnipez.services.catalog import ensure_terms
+
+    async with sessions.begin() as session:
+        await ensure_terms(session, [Term.parse("72026"), Term.parse("92026"), Term.parse("12026")])
+        for code, started in (
+            ("72026", T0 - timedelta(days=200)),
+            ("92026", T0 - timedelta(days=90)),
+        ):
+            await session.execute(
+                update(TermRow).where(TermRow.code == code).values(tracking_started_at=started)
+            )
+    body = (await api.get("/api/v1/meta")).json()
+    # 12026 was never tracked, so it has nothing to show.
+    assert [(t["code"], t["name"]) for t in body["pastTerms"]] == [
+        ("92026", "Fall 2026"),
+        ("72026", "Summer 2026"),
+    ]
+    assert [t["code"] for t in body["terms"]] == ["12027", "02027"]
 
 
 async def test_meta_keeps_trusted_data_time_when_a_check_is_held(api, sessions) -> None:
