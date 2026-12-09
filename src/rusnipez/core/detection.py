@@ -9,6 +9,7 @@ event and needs no cooldown.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -75,22 +76,48 @@ class ChangeGuard:
         """
         # With no stored state the first poll is a baseline, which never alerts.
         if previous_count == 0 or not self.is_mass_change(previous_count, changes):
-            # Upstream came back before confirmation: what was held was stale.
-            for held in self._held:
-                self._stale[held] = None
-            while len(self._stale) > self.MAX_REMEMBERED:
-                del self._stale[next(iter(self._stale))]
-            self._held.clear()
-            self.held_since = None
+            self._recovered()
             return True
         if snapshot in self._stale:
             return False
+        first = self.held_since is None
+        self._hold(snapshot, observed_at)
+        if not first and observed_at - self.held_since >= self.confirm_after:
+            self._confirmed()
+            return True
+        return False
+
+    def restore(self, history: Iterable[tuple[str, str, datetime]]) -> None:
+        """Rebuild state after a restart from stored polls, oldest first.
+
+        Each item is ``(status, snapshot, observed_at)`` for an ``ok`` or
+        ``held`` poll. A held poll was held unless it was already known stale;
+        an ok poll right after held ones either confirmed them (its snapshot
+        is one of them) or ended the hold because upstream recovered, which
+        marks them stale. This mirrors :meth:`should_apply`.
+        """
+        for status, snapshot, observed_at in history:
+            if status == "held":
+                if snapshot not in self._stale:
+                    self._hold(snapshot, observed_at)
+            elif snapshot in self._held:
+                self._confirmed()
+            else:
+                self._recovered()
+
+    def _hold(self, snapshot: str, observed_at: datetime) -> None:
         self._held.add(snapshot)
         if self.held_since is None:
             self.held_since = observed_at
-            return False
-        if observed_at - self.held_since >= self.confirm_after:
-            self._held.clear()
-            self.held_since = None
-            return True
-        return False
+
+    def _confirmed(self) -> None:
+        self._held.clear()
+        self.held_since = None
+
+    def _recovered(self) -> None:
+        # Upstream came back before confirmation: what was held was stale.
+        for held in self._held:
+            self._stale[held] = None
+        while len(self._stale) > self.MAX_REMEMBERED:
+            del self._stale[next(iter(self._stale))]
+        self._confirmed()

@@ -138,3 +138,78 @@ def test_default_window_still_applies_a_lasting_mass_change() -> None:
     assert not g.should_apply(11957, changes(closed=3650), at(0), OTHER)
     assert not g.should_apply(11957, changes(closed=3650), at(window - 30), OTHER)
     assert g.should_apply(11957, changes(closed=3650), at(window), OTHER)
+
+
+class Recorder:
+    """Feeds a guard and keeps what the poller would store for each poll."""
+
+    def __init__(self, g: ChangeGuard) -> None:
+        self.g = g
+        self.history: list[tuple[str, str, datetime]] = []
+
+    def poll(self, previous: int, change: Changes, seconds: float, snapshot: str) -> bool:
+        applied = self.g.should_apply(previous, change, at(seconds), snapshot)
+        self.history.append(("ok" if applied else "held", snapshot, at(seconds)))
+        return applied
+
+
+def restarted(history: list[tuple[str, str, datetime]]) -> ChangeGuard:
+    g = guard()
+    g.restore(history)
+    return g
+
+
+def test_a_restart_remembers_stale_snapshots() -> None:
+    """#61: a frozen snapshot marked stale before a deploy stays refused after it."""
+    before = Recorder(guard())
+    before.poll(15351, changes(closed=4308), 0, STALE)
+    before.poll(15351, changes(), 60, GOOD)
+
+    g = restarted(before.history)
+    assert g.is_known_stale(STALE)
+    for seconds in range(900, 1500, 30):
+        assert not g.should_apply(15351, changes(closed=4308), at(seconds), STALE)
+
+
+def test_a_restart_keeps_the_hold_timer() -> None:
+    """A snapshot held before a restart is confirmed on the original schedule,
+    not one full window after the restart."""
+    before = Recorder(guard())
+    before.poll(1000, changes(closed=1000), 0, OTHER)
+    before.poll(1000, changes(closed=1000), 60, OTHER)
+
+    g = restarted(before.history)
+    assert g.held_since == at(0)
+    assert not g.should_apply(1000, changes(closed=1000), at(90), OTHER)
+    assert g.should_apply(1000, changes(closed=1000), at(120), OTHER)
+
+
+def test_a_restart_during_a_stale_hold_still_marks_it_stale_on_recovery() -> None:
+    before = Recorder(guard())
+    before.poll(15351, changes(closed=4308), 0, STALE)
+
+    g = restarted(before.history)
+    assert g.should_apply(15351, changes(), at(60), GOOD)  # upstream recovered
+    assert g.is_known_stale(STALE)
+
+
+def test_a_confirmed_change_leaves_nothing_held_or_stale_after_a_restart() -> None:
+    before = Recorder(guard())
+    before.poll(1000, changes(closed=1000), 0, OTHER)
+    before.poll(1000, changes(closed=1000), 120, OTHER)  # confirmed and applied
+    before.poll(0, changes(), 150, OTHER)
+
+    g = restarted(before.history)
+    assert g.held_since is None
+    assert not g.is_known_stale(OTHER)
+
+
+def test_a_restart_replays_known_stale_holds_without_restarting_the_timer() -> None:
+    before = Recorder(guard())
+    before.poll(15351, changes(closed=4308), 0, STALE)
+    before.poll(15351, changes(), 60, GOOD)
+    before.poll(15351, changes(closed=4308), 900, STALE)  # refused, never held
+
+    g = restarted(before.history)
+    assert g.held_since is None
+    assert g.is_known_stale(STALE)
