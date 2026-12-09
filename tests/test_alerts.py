@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from datetime import timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 
 from rusnipez.db.models import Alert, AlertDelivery, Identity, User
 from rusnipez.services import watches
@@ -178,6 +178,37 @@ async def test_notify_wakes_the_running_dispatcher(sessions, database_url) -> No
             if notifier.sent:
                 break
             await asyncio.sleep(0.1)
+        assert len(notifier.sent) == 1
+    finally:
+        task.cancel()
+
+
+async def wait_for_sent(notifier: FakeNotifier, count: int = 1) -> None:
+    for _ in range(50):
+        if len(notifier.sent) >= count:
+            return
+        await asyncio.sleep(0.1)
+
+
+async def test_dispatcher_listens_again_after_its_connection_drops(sessions, database_url) -> None:
+    clock = Clock()
+    notifier = FakeNotifier()
+    dispatcher = Dispatcher(sessions, [notifier], clock=clock)
+    # idle_seconds is far longer than the test: only NOTIFY can deliver in time.
+    task = asyncio.create_task(dispatcher.run(database_url, idle_seconds=60, reconnect_seconds=0.1))
+    try:
+        await asyncio.sleep(0.5)  # listening
+        async with sessions.begin() as session:
+            killed = await session.scalar(
+                text(
+                    "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity"
+                    " WHERE application_name = 'rusnipez-dispatcher'"
+                )
+            )
+        assert killed == 1
+        await asyncio.sleep(0.5)  # reconnected
+        await queued(sessions, clock)
+        await wait_for_sent(notifier)
         assert len(notifier.sent) == 1
     finally:
         task.cancel()

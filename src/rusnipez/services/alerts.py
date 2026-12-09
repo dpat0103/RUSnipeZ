@@ -286,28 +286,50 @@ class Dispatcher:
     def wake(self, *_: object) -> None:
         self._wake.set()
 
-    async def run(self, database_url: str, idle_seconds: float = 15.0) -> None:
+    async def run(
+        self, database_url: str, idle_seconds: float = 15.0, reconnect_seconds: float = 5.0
+    ) -> None:
         """Send alerts as they are queued. NOTIFY wakes it at once; the idle
-        timeout picks up retries and anything queued while disconnected."""
+        timeout picks up retries and anything queued while disconnected.
+
+        A dropped listen connection raises nothing on its own, so NOTIFYs
+        would silently stop. A termination listener notices a closed
+        connection at once, a ``SELECT 1`` on every idle wake-up catches one
+        that died quietly, and either way it reconnects and listens again."""
         url = make_url(database_url).set(drivername="postgresql")
         while True:
             try:
-                connection = await asyncpg.connect(url.render_as_string(hide_password=False))
+                connection = await asyncpg.connect(
+                    url.render_as_string(hide_password=False),
+                    server_settings={"application_name": "rusnipez-dispatcher"},
+                )
+                lost = asyncio.Event()
                 try:
+                    connection.add_termination_listener(
+                        lambda *_, lost=lost: (lost.set(), self.wake())
+                    )
                     await connection.add_listener(CHANNEL, self.wake)
-                    await self._serve(idle_seconds)
+                    await self._serve(connection, lost, idle_seconds)
                 finally:
-                    await connection.close()
+                    with contextlib.suppress(Exception):
+                        await connection.close(timeout=5)
             except Exception:
-                log.exception("alert dispatcher crashed; restarting")
-                await asyncio.sleep(5)
+                log.exception("alert dispatcher lost its connection; reconnecting")
+                await asyncio.sleep(reconnect_seconds)
 
-    async def _serve(self, idle_seconds: float) -> None:
+    async def _serve(
+        self, connection: asyncpg.Connection, lost: asyncio.Event, idle_seconds: float
+    ) -> None:
         while True:
             # Cleared before sending, so a NOTIFY that arrives mid-batch is not lost.
             self._wake.clear()
             sent = await self.run_once()
             if sent:
                 log.info("dispatched %d alerts", sent)
-            with contextlib.suppress(TimeoutError):
+            try:
                 await asyncio.wait_for(self._wake.wait(), idle_seconds)
+            except TimeoutError:
+                # Quiet for a while: make sure NOTIFYs can still reach us.
+                await asyncio.wait_for(connection.fetchval("SELECT 1"), 5)
+            if lost.is_set() or connection.is_closed():
+                raise ConnectionError("listen connection closed")
