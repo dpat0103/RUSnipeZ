@@ -7,6 +7,12 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+### Added
+
+- Alert DMs now update when the seat closes again: "🔴 Closed again after 2 min", the
+  Register button goes away, and the title no longer says the section is open. Applies to
+  alerts sent from this release on. (#121)
+
 ### Fixed
 
 - After a database restart or a dropped connection, alerts stopped arriving within about a
@@ -21,6 +27,8 @@ add features. Each version is also a GitHub release with the same notes.
   create a new thread on every retry. Alerts for people who left are now paused, their
   watches are kept, and using any command after rejoining turns alerts back on. Each
   person gets at most one alert thread. `/admin stats` shows how many people left. (#122)
+- An alert retried after its seat had already closed still said the seat was open. Such
+  alerts are now dropped instead of sent. (#121)
 
 ## [3.10.1] - 2026-12-08
 
