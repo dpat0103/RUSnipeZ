@@ -12,6 +12,10 @@ add features. Each version is also a GitHub release with the same notes.
 - After a database restart or a dropped connection, alerts stopped arriving within about a
   second and fell back to a check every 15 seconds until the service restarted. The alert
   sender now notices the lost connection and reconnects on its own. (#129)
+- During a registration rush, slow database replies could make Discord show "The
+  application did not respond", leaving it unclear whether a watch was added. Every
+  command and button that reads the database now acknowledges Discord first and answers
+  when the result is ready. (#123)
 
 ## [3.10.1] - 2026-12-08
 
