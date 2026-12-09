@@ -100,7 +100,8 @@ class SnipeBot(discord.Client):
             guild=self.guild,
         )
         async def status(interaction: discord.Interaction) -> None:
-            await interaction.response.send_message(
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            await interaction.followup.send(
                 embed=embeds.status_embed(await self.stats()), ephemeral=True
             )
 

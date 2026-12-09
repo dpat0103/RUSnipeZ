@@ -38,6 +38,7 @@ def register(bot: SnipeBot) -> None:
 
     @group.command(name="stats", description="Users, watches and alert delivery.")
     async def stats(interaction: discord.Interaction) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
         now = datetime.now(UTC)
         async with bot.sessions() as session:
             alerts = await reports.alert_stats(session, bot.settings.active_terms, now)
@@ -71,14 +72,15 @@ def register(bot: SnipeBot) -> None:
         embed.add_field(
             name="Last 24 hours", value=f"{failures.failed} failed · {failures.pending} pending"
         )
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        await interaction.followup.send(embed=embed, ephemeral=True)
 
     async def set_ban(interaction: discord.Interaction, member: discord.User, ban: bool) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
         async with bot.sessions.begin() as session:
             user = await watches.user_for(session, "discord", str(member.id))
             user.banned_at = datetime.now(UTC) if ban else None
         verb = "Banned" if ban else "Unbanned"
-        await interaction.response.send_message(
+        await interaction.followup.send(
             f"{verb} {member.mention}. "
             + ("They cannot add watches or get alerts." if ban else "They can use the bot again."),
             ephemeral=True,

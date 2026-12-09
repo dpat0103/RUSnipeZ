@@ -1,6 +1,10 @@
 """Slash commands: /snipe, /check, /remove and /clear for watches, then
 /lastopen and /course for lookups. Replies are ephemeral, so a person's list is
-visible only to them."""
+visible only to them.
+
+Every command that reads the database defers first. Discord drops an
+interaction that gets no response within 3 seconds, and a busy database during
+a registration rush can take longer than that."""
 
 from __future__ import annotations
 
@@ -37,10 +41,11 @@ class ClearConfirm(discord.ui.View):
 
     @discord.ui.button(label="Clear all", style=discord.ButtonStyle.danger)
     async def confirm(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
+        await interaction.response.defer()
         async with self.bot.sessions.begin() as session:
             cleared = await watches.clear_watches(session, self.user_id)
         title = f"Cleared {cleared} section{'' if cleared == 1 else 's'}."
-        await interaction.response.edit_message(
+        await interaction.edit_original_response(
             embed=discord.Embed(title=title, colour=embeds.MUTED), view=None
         )
 
@@ -100,6 +105,7 @@ def register(bot: SnipeBot) -> None:
                 ephemeral=True,
             )
             return
+        await interaction.response.defer(ephemeral=True, thinking=True)
         async with bot.sessions.begin() as session:
             resolved = await watches.resolve_section(session, terms, section)
             if resolved is None:
@@ -117,19 +123,22 @@ def register(bot: SnipeBot) -> None:
         embed = embeds.snipe_embed(
             result, term=term, index=index, count=count, limit=settings.watch_limit, **info
         )
-        view = discord.ui.View()
         if result == "added" and info["open_now"]:
+            view = discord.ui.View()
             view.add_item(embeds.register_button(term, index))
-        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+            await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        else:
+            await interaction.followup.send(embed=embed, ephemeral=True)
 
     @tree.command(name="check", description="List what you are watching.", guild=guild)
     async def check(interaction: discord.Interaction) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
         async with bot.sessions.begin() as session:
             user = await watches.user_for(
                 session, "discord", str(interaction.user.id), active_at=datetime.now(UTC)
             )
             rows = await watches.list_watches(session, user.id, terms)
-        await interaction.response.send_message(
+        await interaction.followup.send(
             embed=embeds.check_embed(rows, settings.watch_limit), ephemeral=True
         )
 
@@ -137,6 +146,7 @@ def register(bot: SnipeBot) -> None:
     @app_commands.describe(section="One of the sections you are watching")
     @app_commands.autocomplete(section=watched_choices)
     async def remove(interaction: discord.Interaction, section: str) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
         async with bot.sessions.begin() as session:
             user = await watches.user_for(
                 session, "discord", str(interaction.user.id), active_at=datetime.now(UTC)
@@ -144,12 +154,11 @@ def register(bot: SnipeBot) -> None:
             resolved = await watches.resolve_section(session, terms, section, include_removed=True)
             index = resolved[1] if resolved else section.strip()[:20]
             removed = bool(resolved) and await watches.remove_watch(session, user.id, *resolved)
-        await interaction.response.send_message(
-            embed=embeds.removed_embed(index, removed), ephemeral=True
-        )
+        await interaction.followup.send(embed=embeds.removed_embed(index, removed), ephemeral=True)
 
     @tree.command(name="clear", description="Stop watching everything.", guild=guild)
     async def clear(interaction: discord.Interaction) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
         async with bot.sessions.begin() as session:
             user = await watches.user_for(
                 session, "discord", str(interaction.user.id), active_at=datetime.now(UTC)
@@ -157,9 +166,9 @@ def register(bot: SnipeBot) -> None:
             count = len(await watches.list_watches(session, user.id, terms))
         embed = embeds.clear_prompt_embed(count)
         if count == 0:
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+            await interaction.followup.send(embed=embed, ephemeral=True)
         else:
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 embed=embed, view=ClearConfirm(bot, user.id), ephemeral=True
             )
 
@@ -199,6 +208,7 @@ def register_info(bot: SnipeBot) -> None:
     @app_commands.describe(section="A 5-digit index, or start typing a course")
     @app_commands.autocomplete(section=section_choices)
     async def lastopen(interaction: discord.Interaction, section: str) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
         async with bot.sessions() as session:
             resolved = await watches.resolve_section(session, terms, section, include_removed=True)
             if resolved is None:
@@ -216,7 +226,7 @@ def register_info(bot: SnipeBot) -> None:
                     precise_window=settings.precise_window_seconds,
                 )
                 embed = embeds.lastopen_embed(index, info["title"], info["section_number"], history)
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        await interaction.followup.send(embed=embed, ephemeral=True)
 
     @tree.command(
         name="course", description="Every section of a course, with live status.", guild=guild
@@ -224,6 +234,7 @@ def register_info(bot: SnipeBot) -> None:
     @app_commands.describe(code="A course code like 01:198:111, or start typing a title")
     @app_commands.autocomplete(code=course_choices)
     async def course(interaction: discord.Interaction, code: str) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
         term, _, course_code = code.rpartition("|")
         async with bot.sessions() as session:
             if term not in terms:
@@ -234,6 +245,6 @@ def register_info(bot: SnipeBot) -> None:
                         term = candidate
                         break
             title, sections = await watches.course_sections(session, term, course_code)
-        await interaction.response.send_message(
+        await interaction.followup.send(
             embed=embeds.course_embed(term, course_code[:40], title, sections), ephemeral=True
         )

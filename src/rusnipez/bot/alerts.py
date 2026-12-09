@@ -60,6 +60,7 @@ class AlertButton(
         return cls(match["action"], int(match["watch"]), int(match["alert"]))
 
     async def callback(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer()
         bot = interaction.client
         now = datetime.now(UTC)
         async with bot.sessions.begin() as session:
@@ -78,7 +79,7 @@ class AlertButton(
         for item in list(view.children):
             if not (isinstance(item, discord.ui.Button) and item.url):
                 view.remove_item(item)
-        await interaction.response.edit_message(content=note, view=view)
+        await interaction.edit_original_response(content=note, view=view)
 
 
 def alert_view(job: AlertJob) -> discord.ui.View:
