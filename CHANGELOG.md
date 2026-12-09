@@ -7,6 +7,8 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+## [3.10.1] - 2026-12-08
+
 ### Fixed
 
 - A Discord failure, such as a rejected token or a crash in the live channels, could stop
@@ -211,7 +213,8 @@ add features. Each version is also a GitHub release with the same notes.
   labeled.
 - Runs on a GCP VM behind Caddy, with a budget kill switch, egress cap and nightly backups.
 
-[Unreleased]: https://github.com/dpat0103/RUSnipeZ/compare/v3.10.0...HEAD
+[Unreleased]: https://github.com/dpat0103/RUSnipeZ/compare/v3.10.1...HEAD
+[3.10.1]: https://github.com/dpat0103/RUSnipeZ/compare/v3.10.0...v3.10.1
 [3.10.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.9.1...v3.10.0
 [3.9.1]: https://github.com/dpat0103/RUSnipeZ/compare/v3.9.0...v3.9.1
 [3.9.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.8.0...v3.9.0
