@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from datetime import timedelta
 
 from sqlalchemy import delete, select, text
@@ -181,6 +182,8 @@ async def test_notify_wakes_the_running_dispatcher(sessions, database_url) -> No
         assert len(notifier.sent) == 1
     finally:
         task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
 
 
 async def wait_for_sent(notifier: FakeNotifier, count: int = 1) -> None:
@@ -212,6 +215,8 @@ async def test_dispatcher_listens_again_after_its_connection_drops(sessions, dat
         assert len(notifier.sent) == 1
     finally:
         task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
 
 
 class EmailNotifier(FakeNotifier):
