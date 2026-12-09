@@ -28,12 +28,13 @@ from typing import Any, Self
 
 import httpx
 
+from rusnipez import __version__
 from rusnipez.soc.term import Term
 
 log = logging.getLogger(__name__)
 
 BASE_URL = "https://classes.rutgers.edu/soc/api"
-USER_AGENT = "ru-snipez/2.0 (+https://github.com/dpat0103/ru-snipez)"
+USER_AGENT = f"rusnipez/{__version__} (+https://github.com/dpat0103/RUSnipeZ)"
 
 # Upstream advertises max-age=30; there is no point polling faster than this.
 MIN_POLL_SECONDS = 30.0

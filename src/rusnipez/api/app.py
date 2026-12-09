@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator
 from fastapi import FastAPI
 from fastapi.middleware.gzip import GZipMiddleware
 
+from rusnipez import __version__
 from rusnipez.api.routes import router
 from rusnipez.db import create_engine, create_sessionmaker
 from rusnipez.services.workers import run_workers
@@ -56,7 +57,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="RU SnipeZ API",
-        version="3.0.0",
+        version=__version__,
         summary="Live Rutgers open-section status, openings and history.",
         lifespan=lifespan,
         docs_url="/api/docs",
