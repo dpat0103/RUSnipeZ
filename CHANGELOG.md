@@ -21,6 +21,11 @@ add features. Each version is also a GitHub release with the same notes.
   opens. `/check` has a **Send me a test alert** button that shows exactly where your
   alerts land, DM or private thread. (#120)
 
+### Changed
+
+- The service reports its real version: the API docs and the User-Agent sent to Rutgers
+  said 3.0.0 and 2.0. (#134)
+
 ### Fixed
 
 - After a database restart or a dropped connection, alerts stopped arriving within about a
