@@ -13,6 +13,7 @@ from rusnipez.services.alerts import drop_orphaned
 from rusnipez.services.catalog import count_unlisted_open, ensure_terms, sync_catalog
 from rusnipez.services.poller import TermPoller
 from rusnipez.services.reports import roll_up_and_prune
+from rusnipez.services.supervisor import supervise
 from rusnipez.services.watches import prune_inactive_watches
 from rusnipez.settings import CATALOGS, Settings
 from rusnipez.soc.client import SocClient, SocError
@@ -70,15 +71,31 @@ async def run_workers(sessions: async_sessionmaker, settings: Settings) -> None:
         SocClient(timeout=settings.poll_timeout_seconds) as client,
         asyncio.TaskGroup() as group,
     ):
+        # Detection jobs give up after repeated crashes, which stops the
+        # process so Docker restarts it. Discord trouble must never stop
+        # detection, so the bot retries forever instead.
         for term in terms:
-            group.create_task(TermPoller(sessions, client, term, settings).run())
-        group.create_task(catalog_loop(sessions, terms, settings.catalog_refresh_hours))
+            poller = TermPoller(sessions, client, term, settings)
+            group.create_task(supervise(f"poller {term.code}", poller.run))
         group.create_task(
-            prune_loop(sessions, settings.poll_log_retention_days, settings.active_terms)
+            supervise(
+                "catalog refresh",
+                lambda: catalog_loop(sessions, terms, settings.catalog_refresh_hours),
+            )
+        )
+        group.create_task(
+            supervise(
+                "pruning",
+                lambda: prune_loop(
+                    sessions, settings.poll_log_retention_days, settings.active_terms
+                ),
+            )
         )
         if settings.discord_token is not None:
             from rusnipez.bot.client import run_bot
 
-            group.create_task(run_bot(sessions, settings))
+            group.create_task(
+                supervise("Discord bot", lambda: run_bot(sessions, settings), max_crashes=None)
+            )
         else:
             log.info("no Discord token; running without the bot")
