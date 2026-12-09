@@ -226,5 +226,11 @@ class Contested(Model):
     campuses: list[CampusOption]
 
 
+class AlertBacklog(Model):
+    due: int
+    oldest_due_seconds: int | None
+
+
 class Health(Model):
     status: Literal["ok"]
+    alerts: AlertBacklog

@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from rusnipez.api import schemas
 from rusnipez.db.models import Catalog, TermRow
-from rusnipez.services import reports
+from rusnipez.services import alerts, reports
 from rusnipez.settings import Settings
 
 router = APIRouter(prefix="/api")
@@ -59,9 +59,8 @@ def now() -> datetime:
 
 @router.get("/health", response_model=schemas.Health)
 async def health(session: SessionDep, response: Response) -> dict:
-    await session.execute(text("SELECT 1"))
     response.headers["Cache-Control"] = "no-store"
-    return {"status": "ok"}
+    return {"status": "ok", "alerts": await alerts.backlog(session, datetime.now(UTC))}
 
 
 @router.get("/v1/meta", response_model=schemas.Meta)

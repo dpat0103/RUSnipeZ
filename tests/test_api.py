@@ -35,7 +35,8 @@ async def seed(sessions) -> None:
 async def test_health(api) -> None:
     response = await api.get("/api/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {"status": "ok", "alerts": {"due": 0, "oldestDueSeconds": None}}
 
 
 async def test_meta_lists_active_terms_in_priority_order(api, sessions) -> None:

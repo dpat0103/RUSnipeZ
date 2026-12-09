@@ -74,6 +74,23 @@ async def drop_orphaned(session: AsyncSession) -> int:
     return dropped.rowcount
 
 
+async def backlog(session: AsyncSession, now: datetime) -> dict:
+    """Alerts due now that no dispatcher holds, and how long the oldest has
+    waited. Leased and backed-off alerts are due later, so they don't count.
+    A growing wait means alerts are not going out."""
+    due, oldest = (
+        await session.execute(
+            text(
+                "SELECT count(*), min(next_attempt_at) FROM alerts"
+                " WHERE status = 'pending' AND next_attempt_at <= :now"
+            ),
+            {"now": now},
+        )
+    ).one()
+    waited = None if oldest is None else max(0, int((now - oldest).total_seconds()))
+    return {"due": due, "oldest_due_seconds": waited}
+
+
 @dataclass(frozen=True, slots=True)
 class AlertJob:
     """Everything a notifier needs to send one alert."""

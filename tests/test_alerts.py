@@ -7,7 +7,7 @@ from sqlalchemy import delete, select
 
 from rusnipez.db.models import Alert, AlertDelivery, Identity, User
 from rusnipez.services import watches
-from rusnipez.services.alerts import AlertJob, Delivery, Dispatcher
+from rusnipez.services.alerts import AlertJob, Delivery, Dispatcher, backlog
 from rusnipez.services.poller import TermPoller
 from rusnipez.settings import Settings
 from rusnipez.soc.term import Term
@@ -79,6 +79,28 @@ async def queued(sessions, clock: Clock) -> None:
     await seed_sections(sessions, "10001")
     await add(sessions, await new_user(sessions, "1001"), "10001")
     await open_after_baseline(sessions, clock, "10001")
+
+
+async def due_now(sessions, clock: Clock) -> dict:
+    async with sessions() as session:
+        return await backlog(session, clock.now)
+
+
+async def test_backlog_counts_only_alerts_waiting_to_be_claimed(sessions) -> None:
+    clock = Clock()
+    assert await due_now(sessions, clock) == {"due": 0, "oldest_due_seconds": None}
+    await queued(sessions, clock)
+    clock.advance(90)
+    assert await due_now(sessions, clock) == {"due": 1, "oldest_due_seconds": 90}
+
+    # A retry waiting out its backoff is not overdue yet.
+    await Dispatcher(sessions, [FakeNotifier(Delivery.RETRY)], clock=clock).run_once()
+    assert await due_now(sessions, clock) == {"due": 0, "oldest_due_seconds": None}
+    clock.advance(45)
+    assert await due_now(sessions, clock) == {"due": 1, "oldest_due_seconds": 15}
+
+    await Dispatcher(sessions, [FakeNotifier()], clock=clock).run_once()
+    assert await due_now(sessions, clock) == {"due": 0, "oldest_due_seconds": None}
 
 
 async def test_dispatch_sends_with_section_details(sessions) -> None:
