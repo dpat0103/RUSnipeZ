@@ -12,6 +12,10 @@ add features. Each version is also a GitHub release with the same notes.
 - Alert DMs now update when the seat closes again: "🔴 Closed again after 2 min", the
   Register button goes away, and the title no longer says the section is open. Applies to
   alerts sent from this release on. (#121)
+- Your first `/snipe` now sends a short DM, and if your DMs from the server are closed the
+  reply says so right away, with how to fix it, instead of you finding out when a seat
+  opens. `/check` has a **Send me a test alert** button that shows exactly where your
+  alerts land, DM or private thread. (#120)
 
 ### Fixed
 
