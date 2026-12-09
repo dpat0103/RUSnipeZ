@@ -64,6 +64,16 @@ async def user_for(
     )
     if user_id is not None and active_at is not None:
         await users.mark_active(session, user_id, active_at)
+        # Acting through the bot means they can be reached again.
+        await session.execute(
+            update(Identity)
+            .where(
+                Identity.provider == provider,
+                Identity.subject == subject,
+                Identity.left_server_at.is_not(None),
+            )
+            .values(left_server_at=None)
+        )
     if user_id is None:
         user = User(last_active_at=active_at)
         session.add(user)

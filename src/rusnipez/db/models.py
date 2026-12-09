@@ -165,6 +165,9 @@ class Identity(Base):
     delivery_failed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Discord: the private thread alerts go to while DMs are closed.
     fallback_channel_id: Mapped[int | None] = mapped_column(BigInteger)
+    # Discord: set when the person is found to have left the server. Alerts are
+    # not queued for them until they use the bot again, which clears it.
+    left_server_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Watch(Base):

@@ -278,3 +278,23 @@ async def test_deliveries_outlive_the_identity(sessions) -> None:
         await session.execute(delete(Identity))
     [row] = await deliveries(sessions)
     assert (row.provider, row.identity_id, row.status) == ("discord", None, "sent")
+
+
+async def test_people_who_left_the_server_are_skipped_until_they_come_back(sessions) -> None:
+    await seed_sections(sessions, "10001")
+    stayed, left = await new_user(sessions, "1001"), await new_user(sessions, "1002")
+    await add(sessions, stayed, "10001")
+    await add(sessions, left, "10001")
+    async with sessions.begin() as session:
+        identity = await session.scalar(select(Identity).where(Identity.subject == "1002"))
+        identity.left_server_at = T0
+    clock = Clock()
+    await open_after_baseline(sessions, clock, "10001")
+    assert [a.watch_id for a in await alerts(sessions)] == [1]
+
+    # Any command from them clears the mark; their watch was kept.
+    async with sessions.begin() as session:
+        await watches.user_for(session, "discord", "1002", active_at=clock.now)
+    clock.advance()
+    await open_after_baseline(sessions, clock, "10001")  # closes, then opens again
+    assert sorted(a.watch_id for a in await alerts(sessions)) == [1, 1, 2]

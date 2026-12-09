@@ -12,7 +12,7 @@ from sqlalchemy import func, select, text
 
 from rusnipez.bot import embeds
 from rusnipez.bot.layout import apply_layout
-from rusnipez.db.models import Watch
+from rusnipez.db.models import Identity, Watch
 from rusnipez.services import reports, users, watches
 
 if TYPE_CHECKING:
@@ -46,6 +46,9 @@ def register(bot: SnipeBot) -> None:
             active = await users.active_users(session, now - timedelta(days=7))
             watching = await session.scalar(select(func.count(func.distinct(Watch.user_id))))
             watch_count = await session.scalar(select(func.count()).select_from(Watch))
+            left = await session.scalar(
+                select(func.count()).where(Identity.left_server_at.is_not(None))
+            )
             failures = (
                 await session.execute(
                     text("""
@@ -60,7 +63,8 @@ def register(bot: SnipeBot) -> None:
         embed = discord.Embed(title="RU SnipeZ admin stats", colour=embeds.INFO)
         embed.add_field(
             name="Users",
-            value=f"{people:,} ever · {active:,} active this week ({watching:,} watching)",
+            value=f"{people:,} ever · {active:,} active this week ({watching:,} watching)"
+            + (f" · {left:,} left the server, alerts paused" if left else ""),
         )
         embed.add_field(name="Watches", value=f"{watch_count:,}")
         embed.add_field(

@@ -36,8 +36,9 @@ CHANNEL = "alerts"
 
 
 async def queue_alerts(session: AsyncSession, opening_ids: Sequence[int], now: datetime) -> int:
-    """One pending alert per watcher of each opening, skipping snoozed watches
-    and banned, deleted or merged users. Returns how many were queued.
+    """One pending alert per watcher of each opening, skipping snoozed watches,
+    banned, deleted or merged users, and users with no identity left to reach
+    (every one has left the Discord server). Returns how many were queued.
 
     Alerts are due at ``now``, the poller's observation time, not the database's
     clock: the dispatcher compares ``next_attempt_at`` against its own clock."""
@@ -55,6 +56,10 @@ async def queue_alerts(session: AsyncSession, opening_ids: Sequence[int], now: d
                AND u.deleted_at IS NULL
                AND u.merged_into_id IS NULL
                AND (w.snoozed_until IS NULL OR w.snoozed_until <= :now)
+               AND EXISTS (
+                   SELECT 1 FROM identities i
+                    WHERE i.user_id = u.id AND i.left_server_at IS NULL
+               )
             ON CONFLICT DO NOTHING
         """).bindparams(bindparam("ids", expanding=True)),
         {"ids": list(opening_ids), "now": now},

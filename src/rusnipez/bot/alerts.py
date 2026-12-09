@@ -2,8 +2,11 @@
 
 Alerts go by DM. When someone's DMs are closed, they go to a private thread in
 #bot-commands that only that person and the bot can see, created once and
-reused. The buttons are ``DynamicItem``s: their custom IDs carry the watch and
-alert, so they keep working after the bot restarts.
+reused. When a DM is refused because they left the server, their alerts are
+paused until they use the bot again.
+
+The buttons are ``DynamicItem``s: their custom IDs carry the watch and alert,
+so they keep working after the bot restarts.
 """
 
 from __future__ import annotations
@@ -108,19 +111,52 @@ class DiscordNotifier:
             await user.send(embed=embed, view=view)
             return Delivery.SENT
         except discord.Forbidden:
-            pass  # DMs closed: use the private thread.
+            pass  # DMs closed, or they left the server: find out which.
         except discord.HTTPException:
             return Delivery.RETRY
+        guild = self.bot.get_guild(self.bot.guild.id)
+        if guild is None:
+            return Delivery.RETRY  # Not connected yet.
         try:
+            if not await self._is_member(guild, user):
+                await self._mark_left(user)
+                return Delivery.REFUSED
             thread = await self._fallback_thread(user)
             if thread is None:
                 return Delivery.REFUSED
             await thread.send(content=user.mention, embed=embed, view=view)
             return Delivery.SENT
-        except discord.Forbidden:
+        except (discord.Forbidden, discord.NotFound):
             return Delivery.REFUSED
         except discord.HTTPException:
             return Delivery.RETRY
+
+    async def _is_member(self, guild: discord.Guild, user: discord.User) -> bool:
+        """Whether they are still in the server. A private thread can't reach
+        someone who left, and posting to one would count as sent. A REST
+        lookup, so it needs no privileged members intent."""
+        try:
+            await guild.fetch_member(user.id)
+        except discord.NotFound:
+            return False
+        return True
+
+    async def _mark_left(self, user: discord.User) -> None:
+        log.info("discord user %d has left the server; pausing their alerts", user.id)
+        async with self.bot.sessions.begin() as session:
+            await session.execute(
+                update(Identity)
+                .where(Identity.provider == "discord", Identity.subject == str(user.id))
+                .values(left_server_at=datetime.now(UTC))
+            )
+
+    async def _save_thread(self, user: discord.User, thread_id: int) -> None:
+        async with self.bot.sessions.begin() as session:
+            await session.execute(
+                update(Identity)
+                .where(Identity.provider == "discord", Identity.subject == str(user.id))
+                .values(fallback_channel_id=thread_id)
+            )
 
     async def _fallback_thread(self, user: discord.User) -> discord.Thread | None:
         async with self.bot.sessions() as session:
@@ -137,6 +173,9 @@ class DiscordNotifier:
                 if isinstance(thread, discord.Thread):
                     if thread.archived:
                         await thread.edit(archived=False)
+                    # Adding is a no-op for a current member, and brings back
+                    # someone who left the thread or rejoined the server.
+                    await thread.add_user(user)
                     return thread
             except discord.NotFound:
                 pass
@@ -151,15 +190,12 @@ class DiscordNotifier:
             invitable=False,
             auto_archive_duration=10080,
         )
+        # Saved before adding them, so a failed add is retried on this thread
+        # instead of creating another one.
+        await self._save_thread(user, thread.id)
         await thread.add_user(user)
         await thread.send(
             "Your DMs from this server are closed, so your alerts come here instead. "
             "Only you and the bot can see this thread."
         )
-        async with self.bot.sessions.begin() as session:
-            await session.execute(
-                update(Identity)
-                .where(Identity.provider == "discord", Identity.subject == str(user.id))
-                .values(fallback_channel_id=thread.id)
-            )
         return thread
