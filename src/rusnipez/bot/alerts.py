@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import discord
@@ -95,6 +96,55 @@ class AlertButton(
         await interaction.edit_original_response(content=note, view=view)
 
 
+@dataclass(frozen=True, slots=True)
+class ProbeResult:
+    """Where a test alert landed: dm, thread (with its ID), unreachable or
+    error (Discord failed; try again)."""
+
+    where: str
+    thread_id: int | None = None
+
+
+TEST_REPLIES = {
+    "dm": "Sent. Check your DMs: that's where your alerts arrive.",
+    "thread": (
+        "Your DMs from this server are closed, so it went to your private thread: <#{thread}>. "
+        "Turn on Direct Messages for this server to get alerts as notifications "
+        "(right-click the server › Privacy Settings)."
+    ),
+    "unreachable": (
+        "I couldn't reach you. Turn on Direct Messages for this server "
+        "(right-click the server › Privacy Settings), then try again."
+    ),
+    "error": "Discord didn't answer. Try again in a minute.",
+    "wait": "You just sent one. Try again in a minute.",
+}
+
+TEST_COOLDOWN = timedelta(minutes=1)
+
+
+class CheckView(discord.ui.View):
+    """The button under /check."""
+
+    def __init__(self, notifier: DiscordNotifier, last_sent: dict[int, datetime]) -> None:
+        super().__init__(timeout=600)
+        self.notifier = notifier
+        self.last_sent = last_sent
+
+    @discord.ui.button(label="Send me a test alert", emoji="🔔")
+    async def test(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        now = datetime.now(UTC)
+        last = self.last_sent.get(interaction.user.id)
+        if last is not None and now - last < TEST_COOLDOWN:
+            await interaction.followup.send(TEST_REPLIES["wait"], ephemeral=True)
+            return
+        self.last_sent[interaction.user.id] = now
+        result = await self.notifier.send_test(interaction.user)
+        reply = TEST_REPLIES[result.where].format(thread=result.thread_id)
+        await interaction.followup.send(reply, ephemeral=True)
+
+
 def receipt(message: discord.Message) -> Receipt:
     return Receipt(f"{message.channel.id}:{message.id}")
 
@@ -142,6 +192,44 @@ class DiscordNotifier:
             return Delivery.REFUSED
         except discord.HTTPException:
             return Delivery.RETRY
+
+    async def say_hello(self, user: discord.abc.User) -> bool:
+        """A first DM, so a closed inbox is found when someone snipes rather
+        than when their first seat opens. False when DMs are closed."""
+        try:
+            await user.send(embed=embeds.hello_embed())
+        except discord.Forbidden:
+            return False
+        except discord.HTTPException:
+            return True  # Not a closed inbox; don't warn about it.
+        return True
+
+    async def send_test(self, user: discord.abc.User) -> ProbeResult:
+        """A test alert along the same path a real one takes: DM, else the
+        private thread."""
+        embed = embeds.test_alert_embed()
+        try:
+            await user.send(embed=embed)
+            return ProbeResult("dm")
+        except discord.Forbidden:
+            pass
+        except discord.HTTPException:
+            return ProbeResult("error")
+        guild = self.bot.get_guild(self.bot.guild.id)
+        if guild is None:
+            return ProbeResult("error")
+        try:
+            if not await self._is_member(guild, user):
+                return ProbeResult("unreachable")
+            thread = await self._fallback_thread(user)
+            if thread is None:
+                return ProbeResult("unreachable")
+            await thread.send(content=user.mention, embed=embed)
+            return ProbeResult("thread", thread.id)
+        except (discord.Forbidden, discord.NotFound):
+            return ProbeResult("unreachable")
+        except discord.HTTPException:
+            return ProbeResult("error")
 
     async def _is_member(self, guild: discord.Guild, user: discord.User) -> bool:
         """Whether they are still in the server. A private thread can't reach

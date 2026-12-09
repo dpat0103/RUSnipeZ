@@ -10,14 +10,20 @@ import discord
 import pytest
 from sqlalchemy import select
 
-from rusnipez.bot.alerts import AlertButton, ClosedAlerts, DiscordNotifier
+from rusnipez.bot.alerts import (
+    AlertButton,
+    CheckView,
+    ClosedAlerts,
+    DiscordNotifier,
+    ProbeResult,
+)
 from rusnipez.bot.client import SnipeBot
 from rusnipez.bot.commands import ClearConfirm
 from rusnipez.db.models import Identity
 from rusnipez.services.alerts import AlertJob, ClosedAlert, Delivery, Receipt
 from rusnipez.settings import Settings
 from tests.conftest import TERMS
-from tests.test_watches import new_user
+from tests.test_watches import new_user, seed_sections
 
 GUILD = 1563611067886600282
 OWNER = 42  # An old snowflake, so the account-age check passes.
@@ -48,8 +54,8 @@ class FakeFollowup:
     def __init__(self, log: list) -> None:
         self.log = log
 
-    async def send(self, *args, **kwargs) -> None:
-        self.log.append(("followup", kwargs))
+    async def send(self, content: str | None = None, **kwargs) -> None:
+        self.log.append(("followup", {"content": content, **kwargs}))
 
 
 class FakeInteraction:
@@ -335,3 +341,75 @@ async def test_closed_alerts_that_cannot_be_edited_are_dropped_after_six_hours(
     assert await ClosedAlerts(outage, clock=lambda: later).mark_once() == 1
     async with sessions() as session:
         assert await closed_alerts(session) == []
+
+
+# Reachability: the first /snipe and the test alert button.
+
+
+def dm_user(open_dms: bool) -> SimpleNamespace:
+    sent: list = []
+
+    async def send(**kwargs):
+        if not open_dms:
+            raise http_error(discord.Forbidden, 403)
+        sent.append(kwargs)
+        return SimpleNamespace(id=1, channel=SimpleNamespace(id=2))
+
+    return SimpleNamespace(id=OWNER, name="student", mention=f"<@{OWNER}>", send=send, sent=sent)
+
+
+async def snipe(bot: SnipeBot, user, index: str) -> discord.Embed:
+    interaction = FakeInteraction(bot)
+    interaction.user = user
+    await command(bot, "snipe").callback(interaction, index)
+    return interaction.log[-1][1]["embed"]
+
+
+async def test_the_first_snipe_warns_when_dms_are_closed(bot, sessions) -> None:
+    await seed_sections(sessions, "10001", "10002")
+    user = dm_user(open_dms=False)
+    first = await snipe(bot, user, "10001")
+    assert [field.name for field in first.fields][-1] == "Before you go"
+    # Only the first watch checks; a second one doesn't repeat the warning.
+    second = await snipe(bot, user, "10002")
+    assert "Before you go" not in [field.name for field in second.fields]
+
+
+async def test_the_first_snipe_says_hello_when_dms_are_open(bot, sessions) -> None:
+    await seed_sections(sessions, "10001")
+    user = dm_user(open_dms=True)
+    embed = await snipe(bot, user, "10001")
+    assert "Before you go" not in [field.name for field in embed.fields]
+    [hello] = user.sent
+    assert hello["embed"].title == "You'll get your alerts here"
+
+
+async def test_a_test_alert_reports_where_it_landed(sessions) -> None:
+    await new_user(sessions, "1002")
+    open_user = dm_user(open_dms=True)
+    guild = FakeGuild(member=True, thread=FakeThread(900))
+    notifier = DiscordNotifier(FakeDiscord(sessions, guild))
+    assert (await notifier.send_test(open_user)).where == "dm"
+
+    closed_dms = FakeDiscord(sessions, guild).user  # DMs closed, still a member
+    assert await notifier.send_test(closed_dms) == ProbeResult("thread", 900)
+
+    gone = DiscordNotifier(FakeDiscord(sessions, FakeGuild(member=False, thread=FakeThread(900))))
+    assert (await gone.send_test(closed_dms)).where == "unreachable"
+
+
+async def test_the_test_alert_button_allows_one_a_minute(bot, monkeypatch) -> None:
+    sent: list = []
+
+    async def fake_send_test(user):
+        sent.append(user.id)
+        return ProbeResult("dm")
+
+    monkeypatch.setattr(bot.notifier, "send_test", fake_send_test)
+    view = CheckView(bot.notifier, bot.test_alerts_sent)
+    first, second = FakeInteraction(bot), FakeInteraction(bot)
+    await view.test.callback(first)
+    await view.test.callback(second)
+    assert sent == [OWNER]
+    assert first.log[-1][1]["content"].startswith("Sent. Check your DMs")
+    assert second.log[-1][1]["content"] == "You just sent one. Try again in a minute."

@@ -172,7 +172,8 @@ def how_to(link: Link, watch_limit: int) -> Post:
             "turn on **Direct Messages**.\n"
             "**Phone:** tap the server name at the top › **Privacy Settings** › turn on "
             "**Direct Messages**, and allow notifications for Discord.\n"
-            f"If DMs stay off, alerts go to a private thread in {link('bot-commands')} instead."
+            f"If DMs stay off, alerts go to a private thread in {link('bot-commands')} instead.\n"
+            "To check, run `/check` and press **Send me a test alert**."
         ),
     )
     manage = discord.Embed(

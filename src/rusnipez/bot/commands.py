@@ -15,6 +15,7 @@ import discord
 from discord import app_commands
 
 from rusnipez.bot import embeds
+from rusnipez.bot.alerts import CheckView
 from rusnipez.services import reports, watches
 
 if TYPE_CHECKING:
@@ -120,9 +121,15 @@ def register(bot: SnipeBot) -> None:
                 )
             info = await bot.section_details(session, term, index)
             count = len(await watches.list_watches(session, user.id, [term])) if resolved else 0
+            first = (
+                result == "added" and len(await watches.list_watches(session, user.id, terms)) == 1
+            )
         embed = embeds.snipe_embed(
             result, term=term, index=index, count=count, limit=settings.watch_limit, **info
         )
+        # Their first watch: make sure an alert can reach them now, not when it opens.
+        if first and not await bot.notifier.say_hello(interaction.user):
+            embed.add_field(name="Before you go", value=embeds.DMS_CLOSED_NOTE, inline=False)
         if result == "added" and info["open_now"]:
             view = discord.ui.View()
             view.add_item(embeds.register_button(term, index))
@@ -139,7 +146,9 @@ def register(bot: SnipeBot) -> None:
             )
             rows = await watches.list_watches(session, user.id, terms)
         await interaction.followup.send(
-            embed=embeds.check_embed(rows, settings.watch_limit), ephemeral=True
+            embed=embeds.check_embed(rows, settings.watch_limit),
+            view=CheckView(bot.notifier, bot.test_alerts_sent),
+            ephemeral=True,
         )
 
     @tree.command(name="remove", description="Stop watching a section.", guild=guild)

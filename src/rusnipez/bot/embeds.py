@@ -20,7 +20,7 @@ MUTED = discord.Colour(0x4E5058)
 # Usage and description, in the order /help lists them.
 COMMANDS = [
     ("/snipe <index>", "Watch a section. You get a DM the moment it opens."),
-    ("/check", "List what you are watching, open sections first."),
+    ("/check", "List what you are watching, and send yourself a test alert."),
     ("/remove <index>", "Stop watching a section."),
     ("/clear", "Stop watching everything, after a confirmation."),
     ("/lastopen <index>", "When a section was last open, and how often it opens."),
@@ -215,6 +215,38 @@ def alert_embed(job) -> discord.Embed:
     )
     embed.set_footer(text=term_name(job.term))
     return embed
+
+
+def hello_embed() -> discord.Embed:
+    return discord.Embed(
+        title="You'll get your alerts here",
+        description=(
+            "When a section you're watching opens, a message like this arrives within "
+            "seconds, with a button that opens WebReg. Keep DMs from the RU SnipeZ server on."
+        ),
+        colour=INFO,
+    )
+
+
+def test_alert_embed() -> discord.Embed:
+    embed = discord.Embed(
+        title="Test alert",
+        description=(
+            "This is where your alerts land. A real one names the section, links straight "
+            "to WebReg, and has Snooze, Stop watching and I got in buttons."
+        ),
+        colour=OPEN,
+    )
+    embed.set_footer(text="Sent from /check")
+    return embed
+
+
+DMS_CLOSED_NOTE = (
+    "⚠️ **Your DMs from this server are closed.** Alerts will go to a private thread in "
+    "#bot-commands instead, without a notification on your phone. To fix it: right-click "
+    "the server › **Privacy Settings** › turn on **Direct Messages**. Then press **Send me "
+    "a test alert** under `/check`."
+)
 
 
 def closed_alert_embed(embed: discord.Embed) -> discord.Embed:

@@ -45,6 +45,9 @@ class SnipeBot(discord.Client):
         self.tree = app_commands.CommandTree(self)
         self.tree.interaction_check = self._in_our_server
         self.tree.on_error = self._on_command_error
+        self.notifier = DiscordNotifier(self)
+        # When each person last sent themself a test alert.
+        self.test_alerts_sent: dict[int, datetime] = {}
         self._register()
 
     async def _in_our_server(self, interaction: discord.Interaction) -> bool:
@@ -160,7 +163,7 @@ async def run_bot(sessions: async_sessionmaker, settings: Settings) -> None:
 
     async def dispatch() -> None:
         await bot.wait_until_ready()
-        await Dispatcher(sessions, [DiscordNotifier(bot)]).run(settings.database_url)
+        await Dispatcher(sessions, [bot.notifier]).run(settings.database_url)
 
     async def live_channels() -> None:
         await bot.wait_until_ready()
