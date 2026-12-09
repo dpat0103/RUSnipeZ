@@ -13,6 +13,10 @@ add features. Each version is also a GitHub release with the same notes.
   seat checks and alerts while the site kept answering. Each background job now restarts
   on its own after a crash, the bot keeps retrying without affecting checks, and if checks
   themselves keep failing the service restarts instead of running half-broken. (#118)
+- Alerts that could not be delivered were recorded but never reported. They are now posted
+  to `#admin-log`, `/api/health` reports how many alerts are waiting and for how long, and
+  the scheduled health check emails when alerts have been stuck for over five minutes.
+  (#125)
 
 ## [3.10.0] - 2026-12-07
 
