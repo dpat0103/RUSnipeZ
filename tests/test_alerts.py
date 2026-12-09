@@ -95,7 +95,7 @@ async def test_dispatch_sends_with_section_details(sessions) -> None:
     assert await Dispatcher(sessions, [notifier], clock=clock).run_once() == 0
 
 
-async def test_temporary_failures_back_off_then_give_up(sessions) -> None:
+async def test_temporary_failures_back_off_then_give_up(sessions, caplog) -> None:
     clock = Clock()
     await queued(sessions, clock)
     dispatcher = Dispatcher(
@@ -110,9 +110,13 @@ async def test_temporary_failures_back_off_then_give_up(sessions) -> None:
         assert await dispatcher.run_once() == 1
     [alert] = await alerts(sessions)
     assert (alert.status, alert.attempts, alert.error) == ("failed", 3, "gave up after retries")
+    [warning] = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert warning.getMessage() == (
+        f"alert {alert.id} for 12027 10001 failed on attempt 3: gave up after retries"
+    )
 
 
-async def test_refused_delivery_is_remembered_and_cleared_on_success(sessions) -> None:
+async def test_refused_delivery_is_remembered_and_cleared_on_success(sessions, caplog) -> None:
     clock = Clock()
     await queued(sessions, clock)
     await Dispatcher(sessions, [FakeNotifier(Delivery.REFUSED)], clock=clock).run_once()
@@ -121,6 +125,7 @@ async def test_refused_delivery_is_remembered_and_cleared_on_success(sessions) -
         assert identity.delivery_failed_at == clock.now
     [alert] = await alerts(sessions)
     assert (alert.status, alert.error) == ("failed", "refused")
+    assert "failed on attempt 1: refused" in caplog.text
 
     clock.advance()
     await open_after_baseline(sessions, clock, "10001")  # closes, then opens again

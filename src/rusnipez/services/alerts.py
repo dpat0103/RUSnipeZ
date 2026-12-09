@@ -245,6 +245,18 @@ class Dispatcher:
                         .where(identity)
                         .values(delivery_failed_at=now if refused else None)
                     )
+        # WARNING reaches #admin-log; retries are routine, so they stay at INFO.
+        if status == "failed":
+            log.warning(
+                "alert %d for %s %s failed on attempt %d: %s",
+                job.id,
+                job.term,
+                job.index,
+                job.attempts,
+                error,
+            )
+        elif status == "pending":
+            log.info("alert %d will retry at %s", job.id, retry_at.isoformat())
 
     async def run_once(self) -> int:
         """Send every alert that is due now. Returns how many were attempted."""
