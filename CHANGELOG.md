@@ -7,6 +7,13 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- A Discord failure, such as a rejected token or a crash in the live channels, could stop
+  seat checks and alerts while the site kept answering. Each background job now restarts
+  on its own after a crash, the bot keeps retrying without affecting checks, and if checks
+  themselves keep failing the service restarts instead of running half-broken. (#118)
+
 ## [3.10.0] - 2026-12-07
 
 ### Added
