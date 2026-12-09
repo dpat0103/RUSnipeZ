@@ -12,7 +12,7 @@ from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from rusnipez.bot import admin, commands, embeds
-from rusnipez.bot.alerts import AlertButton, DiscordNotifier
+from rusnipez.bot.alerts import AlertButton, ClosedAlerts, DiscordNotifier
 from rusnipez.bot.channels import LiveChannels
 from rusnipez.db.models import Opening
 from rusnipez.services import reports, watches
@@ -166,7 +166,12 @@ async def run_bot(sessions: async_sessionmaker, settings: Settings) -> None:
         await bot.wait_until_ready()
         await LiveChannels(bot).run()
 
+    async def closed_alerts() -> None:
+        await bot.wait_until_ready()
+        await ClosedAlerts(bot).run(settings.poll_seconds)
+
     async with bot, asyncio.TaskGroup() as group:
         group.create_task(bot.start(settings.discord_token.get_secret_value()))
         group.create_task(dispatch())
         group.create_task(live_channels())
+        group.create_task(closed_alerts())

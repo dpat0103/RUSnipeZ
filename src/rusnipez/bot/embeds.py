@@ -217,6 +217,15 @@ def alert_embed(job) -> discord.Embed:
     return embed
 
 
+def closed_alert_embed(embed: discord.Embed) -> discord.Embed:
+    """A sent alert's embed once its seat has closed again."""
+    closed = discord.Embed.from_dict(embed.to_dict())
+    if closed.title and closed.title.endswith(" is open"):
+        closed.title = closed.title.removesuffix(" is open") + " closed again"
+    closed.colour = MUTED
+    return closed
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
 

@@ -11,6 +11,7 @@ so they keep working after the bot restarts.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from datetime import UTC, datetime, timedelta
@@ -21,12 +22,21 @@ from sqlalchemy import select, update
 from rusnipez.bot import embeds
 from rusnipez.db.models import Identity
 from rusnipez.services import watches
-from rusnipez.services.alerts import AlertJob, Delivery
+from rusnipez.services.alerts import (
+    AlertJob,
+    ClosedAlert,
+    Delivery,
+    Receipt,
+    closed_alerts,
+    mark_closed_shown,
+)
 
 log = logging.getLogger(__name__)
 
 SNOOZE = timedelta(hours=1)
 FALLBACK_CHANNEL = "bot-commands"
+# A closed alert that still can't be edited after this is left as it is.
+CLOSED_EDIT_WINDOW = timedelta(hours=6)
 
 NOTES = {
     "snoozed": "Snoozed. No alerts for this section for 1 hour.",
@@ -85,6 +95,10 @@ class AlertButton(
         await interaction.edit_original_response(content=note, view=view)
 
 
+def receipt(message: discord.Message) -> Receipt:
+    return Receipt(f"{message.channel.id}:{message.id}")
+
+
 def alert_view(job: AlertJob) -> discord.ui.View:
     view = discord.ui.View(timeout=None)
     view.add_item(embeds.register_button(job.term, job.index))
@@ -99,7 +113,7 @@ class DiscordNotifier:
     def __init__(self, bot: discord.Client) -> None:
         self.bot = bot
 
-    async def send(self, job: AlertJob, subject: str) -> Delivery:
+    async def send(self, job: AlertJob, subject: str) -> Delivery | Receipt:
         try:
             user = self.bot.get_user(int(subject)) or await self.bot.fetch_user(int(subject))
         except discord.NotFound:
@@ -108,8 +122,7 @@ class DiscordNotifier:
             return Delivery.RETRY
         embed, view = embeds.alert_embed(job), alert_view(job)
         try:
-            await user.send(embed=embed, view=view)
-            return Delivery.SENT
+            return receipt(await user.send(embed=embed, view=view))
         except discord.Forbidden:
             pass  # DMs closed, or they left the server: find out which.
         except discord.HTTPException:
@@ -124,8 +137,7 @@ class DiscordNotifier:
             thread = await self._fallback_thread(user)
             if thread is None:
                 return Delivery.REFUSED
-            await thread.send(content=user.mention, embed=embed, view=view)
-            return Delivery.SENT
+            return receipt(await thread.send(content=user.mention, embed=embed, view=view))
         except (discord.Forbidden, discord.NotFound):
             return Delivery.REFUSED
         except discord.HTTPException:
@@ -199,3 +211,65 @@ class DiscordNotifier:
             "Only you and the bot can see this thread."
         )
         return thread
+
+
+def closed_note(alert: ClosedAlert) -> str:
+    seconds = max(0, int((alert.closed_at - alert.opened_at).total_seconds()))
+    note = f"🔴 Closed again after {embeds.duration(seconds)}."
+    if alert.watch_id is not None:
+        note += " You're still watching it, so you'll get the next opening."
+    return note
+
+
+class ClosedAlerts:
+    """Marks sent alerts when their seat closes again, so an old DM never
+    reads as an open seat. The Register button goes; the rest stay."""
+
+    def __init__(self, bot: discord.Client, clock=lambda: datetime.now(UTC)) -> None:
+        self.bot = bot
+        self.clock = clock
+
+    async def run(self, seconds: float) -> None:
+        while True:
+            try:
+                await self.mark_once()
+            except Exception:
+                log.exception("marking closed alerts failed")
+            await asyncio.sleep(seconds)
+
+    async def mark_once(self) -> int:
+        """Edit one batch. Returns how many were settled."""
+        async with self.bot.sessions() as session:
+            found = await closed_alerts(session)
+        now = self.clock()
+        settled = [
+            alert.delivery_id
+            for alert in found
+            if alert.provider != "discord"
+            or await self.edit(alert)
+            or now - alert.closed_at > CLOSED_EDIT_WINDOW
+        ]
+        async with self.bot.sessions.begin() as session:
+            await mark_closed_shown(session, settled, now)
+        return len(settled)
+
+    async def edit(self, alert: ClosedAlert) -> bool:
+        """True once there is nothing left to do: edited, or the message is gone."""
+        channel_id, message_id = (int(part) for part in alert.message_ref.split(":"))
+        try:
+            message = await self.bot.get_partial_messageable(channel_id).fetch_message(message_id)
+            view = discord.ui.View.from_message(message, timeout=None)
+            for item in list(view.children):
+                if isinstance(item, discord.ui.Button) and item.url:
+                    view.remove_item(item)
+            note = closed_note(alert)
+            await message.edit(
+                content=f"{note}\n{message.content}" if message.content else note,
+                embeds=[embeds.closed_alert_embed(embed) for embed in message.embeds],
+                view=view,
+            )
+        except (discord.NotFound, discord.Forbidden):
+            return True
+        except discord.HTTPException:
+            return False
+        return True

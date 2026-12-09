@@ -8,7 +8,15 @@ from sqlalchemy import delete, select, text
 
 from rusnipez.db.models import Alert, AlertDelivery, Identity, User
 from rusnipez.services import watches
-from rusnipez.services.alerts import AlertJob, Delivery, Dispatcher, backlog
+from rusnipez.services.alerts import (
+    AlertJob,
+    Delivery,
+    Dispatcher,
+    Receipt,
+    backlog,
+    closed_alerts,
+    mark_closed_shown,
+)
 from rusnipez.services.poller import TermPoller
 from rusnipez.settings import Settings
 from rusnipez.soc.term import Term
@@ -298,3 +306,45 @@ async def test_people_who_left_the_server_are_skipped_until_they_come_back(sessi
     clock.advance()
     await open_after_baseline(sessions, clock, "10001")  # closes, then opens again
     assert sorted(a.watch_id for a in await alerts(sessions)) == [1, 1, 2]
+
+
+async def close_all(sessions, clock: Clock) -> None:
+    clock.advance()
+    poller = TermPoller(sessions, FakeSoc(set()), SPRING, Settings(), clock=clock)  # type: ignore[arg-type]
+    await poller.poll_once()
+
+
+async def test_an_alert_whose_seat_closed_before_sending_is_dropped(sessions) -> None:
+    clock = Clock()
+    await queued(sessions, clock)
+    await close_all(sessions, clock)
+    notifier = FakeNotifier()
+    assert await Dispatcher(sessions, [notifier], clock=clock).run_once() == 0
+    assert notifier.sent == []
+    [alert] = await alerts(sessions)
+    assert (alert.status, alert.error) == ("failed", "closed before send")
+
+
+class ReceiptNotifier(FakeNotifier):
+    async def send(self, job: AlertJob, subject: str) -> Receipt:
+        self.sent.append((job, subject))
+        return Receipt(f"500:{job.id}")
+
+
+async def test_sent_alerts_are_listed_once_their_seat_closes(sessions) -> None:
+    clock = Clock()
+    await queued(sessions, clock)
+    await Dispatcher(sessions, [ReceiptNotifier()], clock=clock).run_once()
+    [alert] = await alerts(sessions)
+    assert alert.status == "sent"
+    async with sessions() as session:
+        assert await closed_alerts(session) == []  # still open
+
+    await close_all(sessions, clock)
+    async with sessions.begin() as session:
+        [found] = await closed_alerts(session)
+        assert (found.message_ref, found.watch_id) == ("500:1", 1)
+        assert found.closed_at == clock.now
+        await mark_closed_shown(session, [found.delivery_id], clock.now)
+    async with sessions() as session:
+        assert await closed_alerts(session) == []

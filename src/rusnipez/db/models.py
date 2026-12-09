@@ -235,6 +235,11 @@ class AlertDelivery(Base):
     __table_args__ = (
         Index("ix_alert_deliveries_alert", "alert_id"),
         Index("ix_alert_deliveries_provider", "provider", "attempted_at"),
+        Index(
+            "ix_alert_deliveries_to_mark_closed",
+            "id",
+            postgresql_where=text("message_ref IS NOT NULL AND closed_shown_at IS NULL"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -247,6 +252,10 @@ class AlertDelivery(Base):
     status: Mapped[str] = mapped_column(String(8))
     attempted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     error: Mapped[str | None] = mapped_column(Text)
+    # Where a sent alert landed (Discord: "<channel id>:<message id>"), so it
+    # can be marked when the seat closes again; closed_shown_at once it is.
+    message_ref: Mapped[str | None] = mapped_column(Text)
+    closed_shown_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class PollHour(Base):

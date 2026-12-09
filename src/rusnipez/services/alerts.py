@@ -127,6 +127,14 @@ class Delivery(Enum):
 
 
 @dataclass(frozen=True, slots=True)
+class Receipt:
+    """A sent alert, and where the provider put it, so it can be updated later.
+    For Discord, ``"<channel id>:<message id>"``."""
+
+    ref: str
+
+
+@dataclass(frozen=True, slots=True)
 class Outcome:
     """What happened when one identity was tried for one alert."""
 
@@ -135,12 +143,13 @@ class Outcome:
     delivery: Delivery
     at: datetime
     error: str | None = None
+    ref: str | None = None
 
 
 class Notifier(Protocol):
     provider: str
 
-    async def send(self, job: AlertJob, subject: str) -> Delivery: ...
+    async def send(self, job: AlertJob, subject: str) -> Delivery | Receipt: ...
 
 
 def utcnow() -> datetime:
@@ -169,9 +178,26 @@ class Dispatcher:
         self._wake = asyncio.Event()
 
     async def claim(self) -> list[AlertJob]:
-        """Lease up to one batch of due alerts, oldest watches first."""
+        """Lease up to one batch of due alerts, oldest watches first. Due
+        alerts whose seat has closed again fail instead: sending one would
+        announce a seat that is gone."""
         now = self.clock()
         async with self.sessions.begin() as session:
+            expired = await session.execute(
+                text("""
+                    UPDATE alerts a
+                       SET status = 'failed', error = 'closed before send'
+                      FROM openings o
+                     WHERE o.id = a.opening_id
+                       AND a.status = 'pending' AND a.next_attempt_at <= :now
+                       AND o.closed_at IS NOT NULL
+                """),
+                {"now": now},
+            )
+            if expired.rowcount:
+                log.info(
+                    "dropped %d alerts whose seat closed before they were sent", expired.rowcount
+                )
             rows = await session.execute(
                 text("""
                     WITH due AS (
@@ -218,11 +244,13 @@ class Dispatcher:
             for provider, subject in targets:
                 error = None
                 try:
-                    outcome = await self.notifiers[provider].send(job, subject)
+                    result = await self.notifiers[provider].send(job, subject)
                 except Exception as crash:
                     log.exception("alert %d via %s crashed", job.id, provider)
-                    outcome, error = Delivery.RETRY, f"crashed: {type(crash).__name__}"
-                outcomes.append(Outcome(provider, subject, outcome, self.clock(), error))
+                    result, error = Delivery.RETRY, f"crashed: {type(crash).__name__}"
+                ref = result.ref if isinstance(result, Receipt) else None
+                outcome = Delivery.SENT if isinstance(result, Receipt) else result
+                outcomes.append(Outcome(provider, subject, outcome, self.clock(), error, ref))
         await self.record(job, outcomes)
 
     async def record(self, job: AlertJob, outcomes: list[Outcome]) -> None:
@@ -258,6 +286,7 @@ class Dispatcher:
                         status=outcome.delivery.value,
                         attempted_at=outcome.at,
                         error=outcome.error,
+                        message_ref=outcome.ref,
                     )
                 )
                 if outcome.delivery is not Delivery.RETRY:
@@ -338,3 +367,43 @@ class Dispatcher:
                 await asyncio.wait_for(connection.fetchval("SELECT 1"), 5)
             if lost.is_set() or connection.is_closed():
                 raise ConnectionError("listen connection closed")
+
+
+@dataclass(frozen=True, slots=True)
+class ClosedAlert:
+    """A sent alert whose seat has closed again."""
+
+    delivery_id: int
+    provider: str
+    message_ref: str
+    opened_at: datetime
+    closed_at: datetime
+    # None once the watch was removed.
+    watch_id: int | None
+
+
+async def closed_alerts(session: AsyncSession, limit: int = 50) -> list[ClosedAlert]:
+    """Sent alerts, oldest first, whose seat closed and that are not marked yet."""
+    rows = await session.execute(
+        text("""
+            SELECT d.id, d.provider, d.message_ref, o.opened_at, o.closed_at, a.watch_id
+              FROM alert_deliveries d
+              JOIN alerts a ON a.id = d.alert_id
+              JOIN openings o ON o.id = a.opening_id
+             WHERE d.message_ref IS NOT NULL AND d.closed_shown_at IS NULL
+               AND o.closed_at IS NOT NULL
+             ORDER BY d.id
+             LIMIT :limit
+        """),
+        {"limit": limit},
+    )
+    return [ClosedAlert(*row) for row in rows]
+
+
+async def mark_closed_shown(session: AsyncSession, delivery_ids: Sequence[int], now) -> None:
+    if delivery_ids:
+        await session.execute(
+            update(AlertDelivery)
+            .where(AlertDelivery.id.in_(delivery_ids))
+            .values(closed_shown_at=now)
+        )

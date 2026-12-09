@@ -3,18 +3,18 @@ interaction that records how each one answers Discord."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import discord
 import pytest
 from sqlalchemy import select
 
-from rusnipez.bot.alerts import AlertButton, DiscordNotifier
+from rusnipez.bot.alerts import AlertButton, ClosedAlerts, DiscordNotifier
 from rusnipez.bot.client import SnipeBot
 from rusnipez.bot.commands import ClearConfirm
 from rusnipez.db.models import Identity
-from rusnipez.services.alerts import AlertJob, Delivery
+from rusnipez.services.alerts import AlertJob, ClosedAlert, Delivery, Receipt
 from rusnipez.settings import Settings
 from tests.conftest import TERMS
 from tests.test_watches import new_user
@@ -158,8 +158,9 @@ class FakeThread(discord.Thread):
         if self.add_error is not None:
             raise self.add_error
 
-    async def send(self, *args, **kwargs) -> None:
+    async def send(self, *args, **kwargs):
         self.posts.append(kwargs)
+        return SimpleNamespace(id=len(self.posts), channel=self)
 
 
 class FakeGuild:
@@ -235,7 +236,7 @@ async def test_a_failed_add_reuses_the_saved_thread(sessions) -> None:
     assert (await identity(sessions)).fallback_channel_id == 900
 
     thread.add_error = None
-    assert await notifier.send(job(), "1002") is Delivery.SENT
+    assert await notifier.send(job(), "1002") == Receipt("900:1")
     assert guild.created == 1
     assert thread.posts and "embed" in thread.posts[-1]
 
@@ -245,3 +246,92 @@ async def test_a_member_rejected_by_the_thread_is_refused(sessions) -> None:
     thread = FakeThread(900, add_error=http_error(discord.NotFound, 404))
     notifier = DiscordNotifier(FakeDiscord(sessions, FakeGuild(member=True, thread=thread)))
     assert await notifier.send(job(), "1002") is Delivery.REFUSED
+
+
+# Marking alerts whose seat closed again.
+
+
+class FakeMessage:
+    def __init__(self, content: str = "") -> None:
+        self.content = content
+        self.embeds = [discord.Embed(title="Intro to CS is open", colour=0x2ECC71)]
+        self.edits: list = []
+
+    async def edit(self, **kwargs) -> None:
+        self.edits.append(kwargs)
+
+
+class FakeChannels:
+    """``bot`` for ClosedAlerts: one DM channel holding messages by ID."""
+
+    def __init__(self, sessions, messages: dict, error: discord.HTTPException | None = None):
+        self.sessions = sessions
+        self.messages = messages
+        self.error = error
+
+    def get_partial_messageable(self, channel_id: int):
+        return SimpleNamespace(fetch_message=self._fetch)
+
+    async def _fetch(self, message_id: int):
+        if self.error is not None:
+            raise self.error
+        return self.messages[message_id]
+
+
+def alert_view_with_register() -> discord.ui.View:
+    view = discord.ui.View(timeout=None)
+    view.add_item(discord.ui.Button(label="Register", url="https://example.com"))
+    view.add_item(AlertButton("stopped", 1, 1).item)
+    return view
+
+
+def closed(watch_id: int | None = 1, minutes: int = 2) -> ClosedAlert:
+    opened = datetime(2026, 12, 9, 15, 0, tzinfo=UTC)
+    return ClosedAlert(1, "discord", "500:7", opened, opened + timedelta(minutes=minutes), watch_id)
+
+
+async def test_a_closed_alert_loses_register_and_says_how_long_it_lasted(monkeypatch) -> None:
+    monkeypatch.setattr(
+        discord.ui.View, "from_message", lambda *_, **__: alert_view_with_register()
+    )
+    message = FakeMessage(content="<@1002>")
+    marker = ClosedAlerts(FakeChannels(None, {7: message}))
+    assert await marker.edit(closed()) is True
+    [edit] = message.edits
+    assert edit["content"].startswith("🔴 Closed again after 2 min. You're still watching")
+    assert edit["content"].endswith("\n<@1002>")
+    assert edit["embeds"][0].title == "Intro to CS closed again"
+    assert [item.label for item in edit["view"].children] == ["Stop watching"]
+
+
+async def test_a_removed_watch_gets_no_promise_of_more_alerts(monkeypatch) -> None:
+    monkeypatch.setattr(discord.ui.View, "from_message", lambda *_, **__: discord.ui.View())
+    message = FakeMessage()
+    await ClosedAlerts(FakeChannels(None, {7: message})).edit(closed(watch_id=None))
+    assert message.edits[0]["content"] == "🔴 Closed again after 2 min."
+
+
+async def test_deleted_messages_settle_and_outages_wait() -> None:
+    gone = ClosedAlerts(FakeChannels(None, {}, error=http_error(discord.NotFound, 404)))
+    assert await gone.edit(closed()) is True
+    down = ClosedAlerts(FakeChannels(None, {}, error=http_error(discord.HTTPException, 503)))
+    assert await down.edit(closed()) is False
+
+
+async def test_closed_alerts_that_cannot_be_edited_are_dropped_after_six_hours(
+    sessions,
+) -> None:
+    from rusnipez.services.alerts import Dispatcher, closed_alerts
+    from tests.conftest import Clock
+    from tests.test_alerts import ReceiptNotifier, close_all, queued
+
+    clock = Clock()
+    await queued(sessions, clock)
+    await Dispatcher(sessions, [ReceiptNotifier()], clock=clock).run_once()
+    await close_all(sessions, clock)
+    outage = FakeChannels(sessions, {}, error=http_error(discord.HTTPException, 503))
+    assert await ClosedAlerts(outage, clock=lambda: clock.now).mark_once() == 0
+    later = clock.now + timedelta(hours=7)
+    assert await ClosedAlerts(outage, clock=lambda: later).mark_once() == 1
+    async with sessions() as session:
+        assert await closed_alerts(session) == []
