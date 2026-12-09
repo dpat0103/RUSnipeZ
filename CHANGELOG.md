@@ -37,6 +37,10 @@ add features. Each version is also a GitHub release with the same notes.
   person gets at most one alert thread. `/admin stats` shows how many people left. (#122)
 - An alert retried after its seat had already closed still said the seat was open. Such
   alerts are now dropped instead of sent. (#121)
+- A restart while Rutgers was serving an out-of-date list made the service forget it, so
+  that list could be recorded as thousands of false closings and openings. Each check now
+  stores a fingerprint of the list, and the outage guard picks up where it left off after
+  a restart. (#61)
 
 ## [3.10.1] - 2026-12-08
 
