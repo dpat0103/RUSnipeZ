@@ -7,6 +7,12 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- After a database restart or a dropped connection, alerts stopped arriving within about a
+  second and fell back to a check every 15 seconds until the service restarted. The alert
+  sender now notices the lost connection and reconnects on its own. (#129)
+
 ## [3.10.1] - 2026-12-08
 
 ### Fixed
