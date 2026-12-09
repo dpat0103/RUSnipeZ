@@ -7,7 +7,7 @@ import logging
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from rusnipez.core.detection import ChangeGuard, diff_open_sets, fingerprint
@@ -45,9 +45,44 @@ class TermPoller:
             minimum=settings.change_guard_minimum,
             confirm_after=timedelta(seconds=settings.change_guard_confirm_seconds),
         )
+        self._restored = False
+
+    async def restore_guard(self) -> None:
+        """Rebuild the change guard from this term's stored polls, so a restart
+        doesn't forget a snapshot being held or one already known stale. Only
+        held polls and the ok poll that ended each hold matter."""
+        async with self.sessions() as session:
+            rows = await session.execute(
+                text("""
+                    SELECT status, snapshot, finished_at
+                      FROM (SELECT id, status, snapshot, finished_at,
+                                   lag(status) OVER (ORDER BY finished_at, id) AS before
+                              FROM polls
+                             WHERE term = :term AND status IN ('ok', 'held')
+                               AND snapshot IS NOT NULL) p
+                     WHERE status = 'held' OR before = 'held'
+                     ORDER BY finished_at, id
+                """),
+                {"term": self.term.code},
+            )
+            history = [tuple(row) for row in rows]
+        self.guard.restore(history)
+        if self.guard.held_since is not None:
+            log.warning(
+                "poll %s: still holding a mass change seen since %s",
+                self.term.code,
+                self.guard.held_since.isoformat(),
+            )
 
     async def poll_once(self) -> str:
         """Fetch, compare and record one observation. Returns the poll status."""
+        if not self._restored:
+            self._restored = True
+            try:
+                await self.restore_guard()
+            except Exception:
+                # Polling matters more than the guard's memory.
+                log.exception("poll %s: could not restore the change guard", self.term.code)
         started = self.clock()
         try:
             current = await self.client.open_sections(self.term)
@@ -86,6 +121,7 @@ class TermPoller:
                         open_count=len(current),
                         opened=len(changes.opened),
                         closed=len(changes.closed),
+                        snapshot=snapshot,
                     )
                 )
                 log.warning(
@@ -147,6 +183,7 @@ class TermPoller:
                     open_count=len(current),
                     opened=len(changes.opened),
                     closed=len(changes.closed),
+                    snapshot=snapshot,
                 )
             )
         if changes.opened or changes.closed:

@@ -5,6 +5,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from rusnipez.core.detection import fingerprint
 from rusnipez.db.models import Opening, Poll
 from rusnipez.services.poller import TermPoller
 from rusnipez.settings import Settings
@@ -130,6 +131,50 @@ async def test_recurring_stale_snapshot_stays_held(sessions) -> None:
     # Three minutes of the remembered snapshot, past the 60 s window: still held.
     assert all(row.closed_at is None for row in await openings(sessions))
     assert [p.status for p in await polls(sessions)][-6:] == ["held"] * 6
+
+
+async def test_a_restart_remembers_a_stale_snapshot(sessions) -> None:
+    """#61: the guard used to forget stale snapshots on restart, so a frozen
+    list served again for the confirmation window got applied."""
+    clock = Clock()
+    stale = MANY - {"10000", "10001", "10002", "10003", "10004"}
+    before = make_poller(sessions, FakeSoc(MANY, stale, MANY), clock)
+    for _ in range(3):
+        await before.poll_once()
+        clock.advance()
+
+    after = make_poller(sessions, FakeSoc(*[stale] * 6), clock)  # deploy
+    for _ in range(6):
+        assert await after.poll_once() == "held"
+        clock.advance()
+    assert all(row.closed_at is None for row in await openings(sessions))
+
+
+async def test_a_restart_keeps_the_hold_timer(sessions) -> None:
+    clock = Clock()
+    before = make_poller(sessions, FakeSoc(MANY, set()), clock)
+    await before.poll_once()
+    clock.advance()
+    assert await before.poll_once() == "held"  # held since T0 + 30 s
+    clock.advance()
+
+    after = make_poller(sessions, FakeSoc(set(), set()), clock)
+    assert await after.poll_once() == "held"  # T0 + 60 s
+    clock.advance()
+    assert await after.poll_once() == "ok"  # T0 + 90 s: 60 s after the hold began
+
+
+async def test_polls_store_their_snapshot(sessions) -> None:
+    clock = Clock()
+    poller = make_poller(sessions, FakeSoc(MANY, set(), upstream_error()), clock)
+    for _ in range(3):
+        await poller.poll_once()
+        clock.advance()
+    assert [(p.status, p.snapshot) for p in await polls(sessions)] == [
+        ("ok", fingerprint(MANY)),
+        ("held", fingerprint(set())),
+        ("error", None),
+    ]
 
 
 async def test_restart_resumes_from_stored_state(sessions) -> None:

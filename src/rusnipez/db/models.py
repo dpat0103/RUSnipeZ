@@ -119,6 +119,9 @@ class Poll(Base):
     opened: Mapped[int] = mapped_column(Integer, default=0)
     closed: Mapped[int] = mapped_column(Integer, default=0)
     error: Mapped[str | None] = mapped_column(Text)
+    # fingerprint() of the open set for ok and held polls; lets a restarted
+    # poller rebuild its change guard.
+    snapshot: Mapped[str | None] = mapped_column(String(64))
 
 
 class User(Base):
