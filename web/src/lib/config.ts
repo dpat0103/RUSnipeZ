@@ -34,6 +34,23 @@ export const LOCATION_NAMES: Record<string, string> = {
   OFF: "Off campus",
 };
 
+/**
+ * Where a section is taught, by Rutgers' section location code, in the order
+ * the Location filter lists them. Online sections have no code here.
+ */
+export const SECTION_LOCATION_NAMES: Record<string, string> = {
+  "1": "College Avenue",
+  "2": "Busch",
+  "3": "Livingston",
+  "4": "Cook / Douglass",
+  "5": "Downtown New Brunswick",
+  "7": "Newark",
+  N: "NJIT",
+  "6": "Camden",
+  S: "Study abroad",
+  Z: "Off campus",
+};
+
 export const DAYS = [
   ["M", "Mon"],
   ["T", "Tue"],

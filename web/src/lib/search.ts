@@ -177,6 +177,8 @@ export interface Filters {
   level?: "U" | "G" | "";
   credits?: string;
   honors?: boolean;
+  /** Section location code, such as "2" for Busch. */
+  location?: string;
 }
 
 export interface Match {
@@ -219,6 +221,7 @@ export function filterCourses(
         if (filters.hideSpn && section.spn) return false;
         if (filters.honors && !section.honors) return false;
         if (filters.format && section.format !== filters.format) return false;
+        if (filters.location && !section.locations?.includes(filters.location)) return false;
         if (filters.time && !meetsDuring(starts, filters.time)) return false;
         // Open-only applies once live status has loaded.
         if (filters.openOnly && open && !open.has(section.index)) return false;

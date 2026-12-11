@@ -8,7 +8,7 @@ import { TagGuide } from "../components/Glossary";
 import { Pagination } from "../components/Pagination";
 import { useDemo } from "../demo/context";
 import { DiscordPanel } from "../demo/DiscordPanel";
-import { CAMPUSES, CAMPUS_NAMES, DAYS } from "../lib/config";
+import { CAMPUSES, CAMPUS_NAMES, DAYS, SECTION_LOCATION_NAMES } from "../lib/config";
 import { dayNames, formatCount, plural } from "../lib/format";
 import { useNow, useTerm } from "../lib/hooks";
 import { filterCourses, prepareCourses, type Filters, type Sort, type TimeOfDay } from "../lib/search";
@@ -39,7 +39,7 @@ const LEVELS: ["U" | "G", string][] = [
 const CREDITS = ["1", "2", "3", "4+"];
 
 /** URL parameters for the filters behind the Filters button. */
-const MORE = ["dept", "core", "format", "time", "level", "credits", "honors", "spn"] as const;
+const MORE = ["dept", "core", "format", "loc", "time", "level", "credits", "honors", "spn"] as const;
 
 const pick = <T extends string>(value: string | null, options: readonly T[]): T | "" =>
   options.includes(value as T) ? (value as T) : "";
@@ -52,6 +52,7 @@ function readFilters(params: URLSearchParams) {
     core: params.get("core") ?? "",
     days: [...(params.get("days") ?? "")].filter((d) => "MTWHF".includes(d)).join(""),
     format: pick(params.get("format"), FORMATS.map(([v]) => v)),
+    location: params.get("loc") ?? "",
     time: pick(params.get("time"), TIMES.map(([v]) => v)),
     level: pick(params.get("level"), LEVELS.map(([v]) => v)),
     credits: pick(params.get("credits"), CREDITS),
@@ -87,6 +88,15 @@ export function SearchPage() {
     for (const course of catalog.data?.courses ?? []) names.set(course.subject, course.subjectName);
     return [...names].sort((a, b) => a[1].localeCompare(b[1]));
   }, [catalog.data]);
+  // Only the locations this catalog has; Camden's single location offers no choice.
+  const locations = useMemo(() => {
+    const codes = new Set(catalog.data?.courses.flatMap((c) => c.sections.flatMap((s) => s.locations ?? [])));
+    const known = Object.keys(SECTION_LOCATION_NAMES).filter((code) => codes.delete(code));
+    return [...known, ...[...codes].sort()].map((code): [string, string] => [
+      code,
+      SECTION_LOCATION_NAMES[code] ?? `Location ${code}`,
+    ]);
+  }, [catalog.data]);
 
   const active: Filters = {
     q: query,
@@ -94,6 +104,7 @@ export function SearchPage() {
     core: filters.core,
     days: filters.days,
     format: filters.format,
+    location: filters.location,
     time: filters.time,
     level: filters.level,
     credits: filters.credits,
@@ -153,6 +164,7 @@ export function SearchPage() {
   if (filters.subject) chips.push([label(departments, filters.subject), { dept: null }]);
   if (filters.core) chips.push([`Core ${filters.core}`, { core: null }]);
   if (filters.format) chips.push([label(FORMATS, filters.format), { format: null }]);
+  if (filters.location) chips.push([label(locations, filters.location), { loc: null }]);
   if (filters.time) chips.push([label(TIMES, filters.time).split(",")[0]!, { time: null }]);
   if (filters.level) chips.push([label(LEVELS, filters.level), { level: null }]);
   if (filters.credits) chips.push([`${filters.credits} credits`, { credits: null }]);
@@ -199,7 +211,7 @@ export function SearchPage() {
                 <span className="visually-hidden">Campus</span>
                 <select
                   value={filters.campus}
-                  onChange={(e) => update({ campus: e.target.value === "NB" ? null : e.target.value })}
+                  onChange={(e) => update({ campus: e.target.value === "NB" ? null : e.target.value, loc: null })}
                 >
                   {CAMPUSES.map((c) => (
                     <option key={c} value={c}>
@@ -284,6 +296,19 @@ export function SearchPage() {
                     ))}
                   </select>
                 </label>
+                {locations.length > 1 && (
+                  <label>
+                    <span>Location</span>
+                    <select value={filters.location} onChange={(e) => update({ loc: e.target.value || null })}>
+                      <option value="">Any location</option>
+                      {locations.map(([code, name]) => (
+                        <option key={code} value={code}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label>
                   <span>Time of day</span>
                   <select value={filters.time} onChange={(e) => update({ time: e.target.value || null })}>

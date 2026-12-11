@@ -190,6 +190,29 @@ describe("search", () => {
     expect(indexes({ time: "afternoon" })).toEqual([]);
   });
 
+  it("filters sections by location, treating unplaced and older sections as nowhere", () => {
+    const base = course("CHEMISTRY", "01:160:161", "70001");
+    const section = base.sections[0]!;
+    const [prepared] = prepareCourses([
+      {
+        ...base,
+        sections: [
+          { ...section, index: "70001", locations: ["2"] },
+          { ...section, index: "70002", locations: ["1", "5"] },
+          { ...section, index: "70003", locations: [] },
+          { ...section, index: "70004" },
+        ],
+      },
+    ]);
+    const indexes = (location: string) =>
+      filterCourses([prepared!], { ...NONE, location }, undefined).flatMap((m) => m.sections.map((s) => s.index));
+    expect(indexes("2")).toEqual(["70001"]);
+    // A section taught in two places matches either.
+    expect(indexes("5")).toEqual(["70002"]);
+    expect(indexes("3")).toEqual([]);
+    expect(indexes("")).toEqual(["70001", "70002", "70003", "70004"]);
+  });
+
   it("ignores open-only until live status has loaded", () => {
     expect(filterCourses(FIXTURES, { ...NONE, openOnly: true }, undefined)).toHaveLength(4);
   });

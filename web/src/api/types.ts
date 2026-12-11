@@ -214,6 +214,11 @@ export interface CatalogSection {
   crossListed: string[];
   subtitle: string | null;
   campus: string;
+  /**
+   * Rutgers location codes, such as "2" for Busch (see SECTION_LOCATION_NAMES).
+   * Empty for online and unplaced sections; missing from catalogs built before it existed.
+   */
+  locations?: string[];
   format: SectionFormat;
   honors: boolean;
   /** Class-year restriction, such as "JUNIORS AND SENIORS". */
