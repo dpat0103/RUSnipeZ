@@ -95,6 +95,26 @@ def collapse_meeting_times(raw_times: list[dict[str, Any]] | None) -> list[dict[
 # sectionCourseType: how the section is taught.
 FORMATS = {"T": "in-person", "O": "online", "H": "hybrid"}
 
+# sectionCampusLocations codes that name no place: "NA" (no location set, such
+# as by-arrangement sections) and "O" (online, which the format field covers).
+NON_LOCATIONS = {"NA", "O"}
+
+
+def section_locations(raw: dict[str, Any]) -> list[str]:
+    """Rutgers' location codes for a section, such as ``["2"]`` for Busch.
+
+    Taken from the section rather than the course, whose list merges every
+    section's campuses. Unlike meeting buildings, it also places sections with
+    no set meeting time, such as labs and clinicals.
+    """
+    codes = []
+    for item in raw.get("sectionCampusLocations") or []:
+        code = _clean(item.get("code")).upper()
+        if code and code not in NON_LOCATIONS and code not in codes:
+            codes.append(code)
+    return sorted(codes)
+
+
 # Comments on almost every section that tell a student nothing.
 BOILERPLATE_COMMENTS = {"Go to http://canvas.rutgers.edu"}
 
@@ -139,6 +159,7 @@ def normalize_section(raw: dict[str, Any]) -> dict[str, Any] | None:
         "crossListed": cross_listed,
         "subtitle": _clean(raw.get("subtitle")) or _clean(raw.get("subtopic")) or None,
         "campus": _clean(raw.get("campusCode")),
+        "locations": section_locations(raw),
         "format": FORMATS.get(_clean(raw.get("sectionCourseType")), "in-person"),
         "honors": bool(raw.get("honorPrograms")),
         "eligibility": _clean(raw.get("sectionEligibility")) or None,

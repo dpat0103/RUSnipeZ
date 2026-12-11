@@ -150,6 +150,7 @@ class TestNormalizeSection:
         # A scheduled exam date wins over the general arrangement.
         assert section["exam"] == "12/21/2026 - 0400 - 0700 PM"
         assert section["format"] == "in-person"
+        assert section["locations"] == ["1"]
         assert section["honors"] is False
         assert section["eligibility"] is None
         assert section["openTo"] is None
@@ -191,6 +192,25 @@ class TestNormalizeSection:
             "Hybrid Section - Some Meetings Online",
             "First-year students welcome",
         ]
+
+    def test_locations_drop_placeholders_and_duplicates(self) -> None:
+        section = normalize_section(
+            {
+                "index": "12345",
+                "sectionCampusLocations": [
+                    {"code": "3", "description": "Livingston"},
+                    {"code": "O", "description": "O"},
+                    {"code": "1", "description": "College Avenue"},
+                    {"code": "3", "description": "Livingston"},
+                ],
+            }
+        )
+        assert section["locations"] == ["1", "3"]
+
+    @pytest.mark.parametrize("raw", [None, [], [{"code": "NA", "description": "N/A"}]])
+    def test_section_without_a_place_has_no_locations(self, raw) -> None:
+        section = normalize_section({"index": "12345", "sectionCampusLocations": raw})
+        assert section["locations"] == []
 
     @pytest.mark.parametrize(
         ("code", "expected"), [("T", "in-person"), ("O", "online"), ("", "in-person")]
