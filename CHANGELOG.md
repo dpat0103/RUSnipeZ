@@ -9,6 +9,10 @@ add features. Each version is also a GitHub release with the same notes.
 
 ### Added
 
+- Search has a **Location** filter for where a section meets: College Avenue, Busch,
+  Livingston, Cook / Douglass and Downtown New Brunswick (Newark and NJIT on the Newark
+  campus). A section matches if any of its meetings is there, and online sections never
+  match. (#137)
 - Alert DMs now update when the seat closes again: "🔴 Closed again after 2 min", the
   Register button goes away, and the title no longer says the section is open. Applies to
   alerts sent from this release on. (#121)
