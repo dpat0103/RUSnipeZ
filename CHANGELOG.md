@@ -7,6 +7,8 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+## [3.11.0] - 2026-12-11
+
 ### Added
 
 - Search has a **Location** filter for where a section meets: College Avenue, Busch,
@@ -253,7 +255,8 @@ add features. Each version is also a GitHub release with the same notes.
   labeled.
 - Runs on a GCP VM behind Caddy, with a budget kill switch, egress cap and nightly backups.
 
-[Unreleased]: https://github.com/dpat0103/RUSnipeZ/compare/v3.10.1...HEAD
+[Unreleased]: https://github.com/dpat0103/RUSnipeZ/compare/v3.11.0...HEAD
+[3.11.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.10.1...v3.11.0
 [3.10.1]: https://github.com/dpat0103/RUSnipeZ/compare/v3.10.0...v3.10.1
 [3.10.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.9.1...v3.10.0
 [3.9.1]: https://github.com/dpat0103/RUSnipeZ/compare/v3.9.0...v3.9.1
