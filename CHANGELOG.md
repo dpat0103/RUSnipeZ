@@ -14,6 +14,15 @@ add features. Each version is also a GitHub release with the same notes.
   check log is kept. How it works quotes these instead of its own copies, so it changes
   when the service does. (#145)
 
+### Changed
+
+- How it works' Overview is rebuilt to read in a minute: four live numbers that each say
+  why they matter (how often full sections open this term, the share taken within 5
+  minutes, the check interval, check-to-DM time), the term's most-opened section as a real
+  example, the four steps from an open seat to your DM, when to use the bot, Search or
+  Insights, the term's weekday-by-hour chart, and short ground rules. The glossary is
+  folded away and opens for links to it. (#146)
+
 ### Fixed
 
 - How it works said the outage guard waits 2 minutes and that no stale list from Rutgers had
