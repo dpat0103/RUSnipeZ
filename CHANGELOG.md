@@ -7,12 +7,17 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+## [3.12.0] - 2026-12-12
+
 ### Added
 
 - `GET /api/v1/meta` returns `rules`: the outage guard's wait and thresholds, the watch
   limit, the minimum Discord account age, the catalog refresh interval and how long the
   check log is kept. How it works quotes these instead of its own copies, so it changes
   when the service does. (#145)
+- How it works tells where RU SnipeZ came from: a dated timeline from the 2023 Discord bot
+  to Insights, and a then-and-now table of how course data, coverage, checking, history
+  and testing changed. (#148)
 
 ### Changed
 
@@ -28,12 +33,11 @@ add features. Each version is also a GitHub release with the same notes.
   service stays up: self-restarts, outside health checks, backups and cost caps. Detail
   such as pseudocode, ranking weights, metric definitions and tables is folded away.
   (#147)
-
-### Added
-
-- How it works tells where RU SnipeZ came from: a dated timeline from the 2023 Discord bot
-  to Insights, and a then-and-now table of how course data, coverage, checking, history
-  and testing changed. (#148)
+- The homepage stat tiles have a heading with a **See insights by day, week and month**
+  button beside it, instead of a link at the end of the caption. (#140)
+- Each homepage stat tile explains itself: point at it, tab to it or tap it to see what
+  the number counts and its caveats. This replaces the **What these numbers mean**
+  section under the tiles. (#141)
 
 ### Fixed
 
@@ -45,14 +49,6 @@ add features. Each version is also a GitHub release with the same notes.
   endpoints, the newer tables and the alert changes from 3.11. The Overview's 50-minute
   "median seat life" gave way to the share of freed seats taken within 5 minutes, the same
   figure the Insights page shows. (#144)
-
-### Changed
-
-- The homepage stat tiles have a heading with a **See insights by day, week and month**
-  button beside it, instead of a link at the end of the caption. (#140)
-- Each homepage stat tile explains itself: point at it, tab to it or tap it to see what
-  the number counts and its caveats. This replaces the **What these numbers mean**
-  section under the tiles. (#141)
 
 ## [3.11.0] - 2026-12-11
 
@@ -302,7 +298,8 @@ add features. Each version is also a GitHub release with the same notes.
   labeled.
 - Runs on a GCP VM behind Caddy, with a budget kill switch, egress cap and nightly backups.
 
-[Unreleased]: https://github.com/dpat0103/RUSnipeZ/compare/v3.11.0...HEAD
+[Unreleased]: https://github.com/dpat0103/RUSnipeZ/compare/v3.12.0...HEAD
+[3.12.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.11.0...v3.12.0
 [3.11.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.10.1...v3.11.0
 [3.10.1]: https://github.com/dpat0103/RUSnipeZ/compare/v3.10.0...v3.10.1
 [3.10.0]: https://github.com/dpat0103/RUSnipeZ/compare/v3.9.1...v3.10.0
