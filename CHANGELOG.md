@@ -7,6 +7,17 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- How it works said the outage guard waits 2 minutes and that no stale list from Rutgers had
+  ever been recorded. It waits 10 minutes, and the page now tells what happened on 20
+  November and 5 December. Its counts of open indexes and catalog sections come from the
+  live data instead of figures typed in months ago, the Overview's numbers follow the term
+  picked in the header, and the page covers Insights, the Location filter, the Insights
+  endpoints, the newer tables and the alert changes from 3.11. The Overview's 50-minute
+  "median seat life" gave way to the share of freed seats taken within 5 minutes, the same
+  figure the Insights page shows. (#144)
+
 ### Changed
 
 - The homepage stat tiles have a heading with a **See insights by day, week and month**
