@@ -1,4 +1,9 @@
 import type { ReactNode } from "react";
+import type { Meta } from "../api/types";
+import { duration } from "../lib/format";
+
+/** Every figure a diagram quotes comes from the running service's settings. */
+type Config = Pick<Meta, "pollSeconds" | "rules">;
 
 /** One box in a diagram: a title, an optional tag and a few short lines. */
 function Node({
@@ -32,16 +37,16 @@ function Arrow({ label }: { label?: string }) {
 }
 
 /** Rutgers to service to PostgreSQL, out to the website and Discord. */
-export function ArchitectureDiagram() {
+export function ArchitectureDiagram({ config }: { config: Config }) {
   return (
     <figure className="diagram-card" aria-label="Architecture diagram">
       <div className="arch">
         <div className="arch-col">
           <span className="arch-label">Rutgers Schedule of Classes</span>
-          <Node title="openSections.json" tag="every 30 s" tone="source">
+          <Node title="openSections.json" tag={`every ${config.pollSeconds} s`} tone="source">
             Every open index in a term
           </Node>
-          <Node title="courses.json" tag="every 6 h" tone="source">
+          <Node title="courses.json" tag={`every ${config.rules.catalogRefreshHours} h`} tone="source">
             Full catalog, per campus
           </Node>
         </div>
@@ -95,27 +100,28 @@ export function ArchitectureDiagram() {
   );
 }
 
-const CYCLE = [
-  ["Fetch", "openSections.json for the term: every open index"],
-  ["Diff", "Against open rows in the database: opened = now − before, closed = before − now"],
-  ["Guard", "A mass change is held until it lasts 10 minutes"],
-  ["Write", "Openings, closings, one alert per watcher and the poll row, in one transaction"],
-  ["Notify", "On commit, NOTIFY wakes the dispatcher; the website sees it on its next request"],
-] as const;
-
-/** The 30 second poll, as a pipeline. */
-export function PollCycle() {
+/** The poll, as a pipeline. */
+export function PollCycle({ config }: { config: Config }) {
+  const cycle = [
+    ["Fetch", "openSections.json for the term: every open index"],
+    ["Diff", "Against open rows in the database: opened = now − before, closed = before − now"],
+    ["Guard", `A mass change is held until it lasts ${duration(config.rules.changeGuardSeconds)}`],
+    ["Write", "Openings, closings, one alert per watcher and the poll row, in one transaction"],
+    ["Notify", "On commit, NOTIFY wakes the dispatcher; the website sees it on its next request"],
+  ];
   return (
     <figure className="diagram-card" aria-label="Poll cycle">
       <ol className="pipeline">
-        {CYCLE.map(([title, text]) => (
+        {cycle.map(([title, text]) => (
           <li key={title}>
             <b>{title}</b>
             <span>{text}</span>
           </li>
         ))}
       </ol>
-      <figcaption>Every 30 seconds, for each active term. A section that stays open produces no event.</figcaption>
+      <figcaption>
+        Every {config.pollSeconds} seconds, for each active term. A section that stays open produces no event.
+      </figcaption>
     </figure>
   );
 }
@@ -149,7 +155,9 @@ export function AlertFlow() {
 }
 
 /** How the change guard decides. */
-export function ChangeGuardDiagram() {
+export function ChangeGuardDiagram({ config }: { config: Config }) {
+  const { changeGuardMinimum, changeGuardRatio, changeGuardSeconds } = config.rules;
+  const wait = duration(changeGuardSeconds);
   return (
     <figure className="diagram-card" aria-label="Change guard decision">
       <div className="guard">
@@ -158,7 +166,9 @@ export function ChangeGuardDiagram() {
         </Node>
         <div className="guard-split">
           <div className="guard-path">
-            <span className="guard-when">fewer than max(50, 2% of open)</span>
+            <span className="guard-when">
+              fewer than max({changeGuardMinimum}, {Math.round(changeGuardRatio * 100)}% of open)
+            </span>
             <Node title="Apply now" tone="client">
               Ordinary polls are never delayed
             </Node>
@@ -166,11 +176,11 @@ export function ChangeGuardDiagram() {
           <div className="guard-path">
             <span className="guard-when">at least that many</span>
             <Node title="Hold" tag="status: held" tone="next">
-              Keep checking every 30 s
+              Keep checking every {config.pollSeconds} s
             </Node>
             <div className="guard-split guard-inner">
               <div className="guard-path">
-                <span className="guard-when">still there after 10 min</span>
+                <span className="guard-when">still there after {wait}</span>
                 <Node title="Apply" tone="client">
                   A real mass change
                 </Node>
@@ -188,7 +198,7 @@ export function ChangeGuardDiagram() {
       <figcaption>
         Stale lists usually last a minute, two checks, so a rule that confirms after two matching checks
         would accept them. Time, not repetition, tells them apart, and the time has to cover the
-        longest stale list seen: 2 minutes did not, 10 minutes does.
+        longest stale list seen: 2 minutes did not, {wait} does.
       </figcaption>
     </figure>
   );
@@ -222,15 +232,16 @@ export function TimingDiagram() {
 }
 
 /** The tables as cards: seat data first, then people and alerts. */
-export function DataModel() {
+export function DataModel({ config }: { config: Config }) {
+  const { pollLogRetentionDays, watchLimit } = config.rules;
   const tables = [
     ["openings", "One per opening", "opened_at and closed_at, each with the check before it", "Kept for good"],
-    ["polls", "One per check", "ok, held or error, with counts and the list's fingerprint. Feeds uptime", "Kept 14 days"],
+    ["polls", "One per check", "ok, held or error, with counts and the list's fingerprint. Feeds uptime", `Kept ${pollLogRetentionDays} days`],
     ["poll_hours", "One per term and hour", "Checks, held, failed, minutes covered, changes applied", "Kept for good"],
     ["sections", "One per index", "Course, section number, instructors, campus: for names and joins", "Marked removed_at when Rutgers drops one"],
     ["catalogs", "One per term and campus", "The normalized catalog, gzipped, with a content-hash ETag", "Replaced on change"],
     ["users · identities", "One per person · per Discord account", "Limits and bans attach to the person", "User rows never deleted; identities removed on request"],
-    ["watches", "One per person and section", "Unique, 15 per term, optional snooze", "Removed with their term"],
+    ["watches", "One per person and section", `Unique, ${watchLimit} per term, optional snooze`, "Removed with their term"],
     ["alerts", "One per watcher per opening", "The outbox: status, attempts, sent_at, and the button pressed", "Unlinked, never deleted"],
     ["alert_deliveries", "One per delivery attempt", "Which account was tried, when, and sent, refused or retried", "Kept with its alert"],
   ] as const;

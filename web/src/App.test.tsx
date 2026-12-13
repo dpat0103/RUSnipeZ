@@ -12,6 +12,15 @@ const NOW = "2026-11-16T14:10:00Z";
 const meta: Meta = {
   defaultTerm: "12027",
   pollSeconds: 30,
+  rules: {
+    changeGuardSeconds: 600,
+    changeGuardMinimum: 50,
+    changeGuardRatio: 0.02,
+    watchLimit: 15,
+    minAccountAgeDays: 7,
+    catalogRefreshHours: 6,
+    pollLogRetentionDays: 14,
+  },
   terms: [
     { code: "12027", name: "Spring 2027", catalogs: [], lastPollAt: NOW, openCount: 1 },
     { code: "02027", name: "Winter 2027", catalogs: [], lastPollAt: NOW, openCount: 0 },
@@ -352,6 +361,27 @@ describe("how it works page", () => {
     renderAt("/how-it-works");
     expect(await screen.findByText("32.5%")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Insights When seats open/ })).toHaveAttribute("href", "/insights");
+  });
+
+  it("quotes the running service's settings, not copies typed into the page", async () => {
+    const tuned = {
+      ...meta,
+      pollSeconds: 45,
+      rules: { ...meta.rules, changeGuardSeconds: 900, watchLimit: 12, minAccountAgeDays: 3, pollLogRetentionDays: 21 },
+    };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const match = /\/api\/v1\/meta$/.test(url) ? tuned : ROUTES.find(([pattern]) => pattern.test(url))?.[1]();
+      return new Response(JSON.stringify(match ?? {}), { status: match ? 200 : 404 });
+    }));
+    renderAt("/how-it-works?view=engineering");
+    expect(await screen.findByText("change guard hold")).toBeInTheDocument();
+    const page = document.body;
+    expect(screen.getByText("change guard hold").parentElement).toHaveTextContent("15 min");
+    expect(page).toHaveTextContent("12 sections per person per term");
+    expect(page).toHaveTextContent("under 3 days old");
+    expect(page).toHaveTextContent("Kept 21 days");
+    expect(page).toHaveTextContent("every 45 s, per active term");
+    expect(page).not.toHaveTextContent(/10 min|15 sections|7 days old|Kept 14 days|every 30 s/);
   });
 
   it("states the change guard's current 10 minute wait", async () => {

@@ -12,7 +12,7 @@ import {
 import { DiscordCta } from "../components/DiscordCta";
 import { Glossary } from "../components/Glossary";
 import { GITHUB_URL } from "../lib/config";
-import { formatCount, formatPercent } from "../lib/format";
+import { duration, formatCount, formatPercent } from "../lib/format";
 import { useTerm } from "../lib/hooks";
 
 const VIEWS = [
@@ -78,12 +78,12 @@ function Numbers({ items }: { items: [ReactNode, string][] }) {
   );
 }
 
-const FLOW = [
-  ["Check", "Every 30 seconds, it asks Rutgers which sections are open, for every campus and active term."],
+const flow = (pollSeconds: number) => [
+  ["Check", `Every ${pollSeconds} seconds, it asks Rutgers which sections are open, for every campus and active term.`],
   ["Spot", "A section that was full on one check and open on the next just opened."],
   ["Alert", "Students watching it get a Discord DM within seconds, with a WebReg link that has the index filled in."],
   ["Remember", "Every opening is recorded, so you can see how often and when a section opens."],
-] as const;
+];
 
 const PAGES = [
   ["/", "Live", "Openings and closings as they happen, plus totals."],
@@ -99,8 +99,11 @@ function Overview() {
   const { term } = useTerm();
   const termStats = useStats(term, term !== undefined).data;
   const overall = useInsights(term, "day").data?.overall;
-  const pollSeconds = meta?.pollSeconds ?? 30;
   const fiveMinutes = overall?.goneWithin.find((g) => g.seconds === 300)?.share;
+  // Settings the page quotes come from the service, never from copies typed in here.
+  // An older service without `rules` gets the same wait as a slow load.
+  if (!meta?.rules) return <p className="lead">Loading…</p>;
+  const { pollSeconds } = meta;
   return (
     <>
       <p className="lead">
@@ -131,7 +134,7 @@ function Overview() {
 
       <h2>What RU SnipeZ does</h2>
       <ol className="flow">
-        {FLOW.map(([title, text]) => (
+        {flow(pollSeconds).map(([title, text]) => (
           <li key={title}>
             <strong>{title}</strong>
             <span>{text}</span>
@@ -155,8 +158,8 @@ function Overview() {
           <p>
             Several times an hour Rutgers serves an outdated list, usually for under a minute, which
             would make thousands of sections look like they closed and reopened. RU SnipeZ holds any
-            change that big for 10 minutes before believing it, so an outdated list never becomes a
-            false alert.
+            change that big for {duration(meta.rules.changeGuardSeconds)} before believing it, so an
+            outdated list never becomes a false alert.
           </p>
         </section>
         <section>
@@ -182,6 +185,9 @@ function Engineering() {
   const { term, info } = useTerm();
   const speed = useStats(term, term !== undefined).data?.medianAlertSeconds7d;
   const nb = info?.catalogs.find((c) => c.campus === "NB");
+  // An older service without `rules` gets the same wait as a slow load.
+  if (!meta?.rules) return <p className="lead">Loading…</p>;
+  const { pollSeconds, rules } = meta;
   return (
     <>
       <p className="lead">
@@ -192,15 +198,15 @@ function Engineering() {
       <Numbers
         items={[
           [info ? formatCount(info.openCount) : "…", "open indexes in the last check"],
-          [`${meta?.pollSeconds ?? 30} s`, "check cadence, Rutgers' cache floor"],
-          ["10 min", "change guard hold"],
+          [`${pollSeconds} s`, "check cadence, Rutgers' cache floor"],
+          [duration(rules.changeGuardSeconds), "change guard hold"],
           [speed != null ? `${speed.toFixed(1)} s` : "~1 s", "check to Discord DM, median"],
           ["0.4–3 ms", "per search keystroke"],
         ]}
       />
 
       <h2>Architecture</h2>
-      <ArchitectureDiagram />
+      <ArchitectureDiagram config={meta} />
 
       <h2>Detecting an opening</h2>
       <p>
@@ -208,10 +214,10 @@ function Engineering() {
         {info ? <> ({formatCount(info.openCount)} five-digit strings in the last check)</> : null}.
         Detection is a set difference against the stored open set:
       </p>
-      <PollCycle />
+      <PollCycle config={meta} />
       <details className="code-details">
         <summary>The loop in pseudocode</summary>
-        <pre className="code">{`every 30 s, per active term:
+        <pre className="code">{`every ${pollSeconds} s, per active term:
   current  = fetch openSections.json
   previous = SELECT index FROM openings WHERE closed_at IS NULL
   opened   = current - previous
@@ -248,13 +254,13 @@ function Engineering() {
         an incomplete list for a while. In our first live run it appeared at 18:02, 18:17 and 18:32:
         4,308 sections vanished and 19 long-closed ones reappeared.
       </p>
-      <ChangeGuardDiagram />
+      <ChangeGuardDiagram config={meta} />
       <p>
         It keeps happening: about 45 times a day per term, clustered at :02, :17, :32 and :47 past the
         hour Eastern, nearly all 30 to 60 seconds long. The guard first waited 2 minutes. On 20
         November and 5 December a stale list lasted about 3 minutes, got through, and was recorded as
         about 3,700 sections closing and reopening. Both were removed from the history, the wait
-        became 10 minutes, and since v3.11 the guard&apos;s state survives a restart. No genuine
+        is now {duration(rules.changeGuardSeconds)}, and since v3.11 the guard&apos;s state survives a restart. No genuine
         change that large has been seen; a normal check changes at most a few dozen sections.
       </p>
 
@@ -284,8 +290,8 @@ function Engineering() {
           the command.
         </li>
         <li>
-          Limits live in one watch service: 15 sections per person per term, no duplicates, and
-          Discord accounts under 7 days old cannot add watches. Adding locks the person&apos;s row, so
+          Limits live in one watch service: {rules.watchLimit} sections per person per term, no
+          duplicates, and Discord accounts under {rules.minAccountAgeDays} days old cannot add watches. Adding locks the person&apos;s row, so
           simultaneous commands cannot slip past the limit.
         </li>
         <li>Alert buttons carry the watch and alert in their IDs, so they keep working after a restart.</li>
@@ -352,7 +358,7 @@ function Engineering() {
       </table>
 
       <h2>Data model</h2>
-      <DataModel />
+      <DataModel config={meta} />
 
       <h2>Search</h2>
       <p>
