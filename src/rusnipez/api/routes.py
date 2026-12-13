@@ -69,6 +69,15 @@ async def meta(session: SessionDep, settings: SettingsDep, response: Response) -
     return {
         "default_term": settings.active_terms[0],
         "poll_seconds": settings.poll_seconds,
+        "rules": {
+            "change_guard_seconds": settings.change_guard_confirm_seconds,
+            "change_guard_minimum": settings.change_guard_minimum,
+            "change_guard_ratio": settings.change_guard_ratio,
+            "watch_limit": settings.watch_limit,
+            "min_account_age_days": settings.discord_min_account_age_days,
+            "catalog_refresh_hours": settings.catalog_refresh_hours,
+            "poll_log_retention_days": settings.poll_log_retention_days,
+        },
         "terms": await reports.term_overview(session, settings.active_terms),
         "past_terms": await reports.past_terms(session, settings.active_terms),
     }

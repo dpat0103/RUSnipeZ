@@ -24,9 +24,21 @@ export interface PastTerm {
   trackingSince: string;
 }
 
+/** Service settings the website quotes, so its explanations never drift from the code. */
+export interface Rules {
+  changeGuardSeconds: number;
+  changeGuardMinimum: number;
+  changeGuardRatio: number;
+  watchLimit: number;
+  minAccountAgeDays: number;
+  catalogRefreshHours: number;
+  pollLogRetentionDays: number;
+}
+
 export interface Meta {
   defaultTerm: string;
   pollSeconds: number;
+  rules: Rules;
   terms: TermInfo[];
   /** Terms no longer checked, newest first. Only the Insights page shows them. */
   pastTerms: PastTerm[];

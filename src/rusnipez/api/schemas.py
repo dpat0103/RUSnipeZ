@@ -40,9 +40,22 @@ class PastTerm(Model):
     tracking_since: datetime
 
 
+class Rules(Model):
+    """Settings the website quotes, so its explanations follow the running service."""
+
+    change_guard_seconds: float
+    change_guard_minimum: int
+    change_guard_ratio: float
+    watch_limit: int
+    min_account_age_days: int
+    catalog_refresh_hours: float
+    poll_log_retention_days: int
+
+
 class Meta(Model):
     default_term: str
     poll_seconds: float
+    rules: Rules
     terms: list[TermInfo]
     # Terms no longer checked, newest first. Only Insights serves them.
     past_terms: list[PastTerm]

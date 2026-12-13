@@ -44,6 +44,15 @@ async def test_meta_lists_active_terms_in_priority_order(api, sessions) -> None:
     body = (await api.get("/api/v1/meta")).json()
     assert body["defaultTerm"] == "12027"
     assert body["pollSeconds"] == 30
+    assert body["rules"] == {
+        "changeGuardSeconds": 600,
+        "changeGuardMinimum": 50,
+        "changeGuardRatio": 0.02,
+        "watchLimit": 15,
+        "minAccountAgeDays": 7,
+        "catalogRefreshHours": 6,
+        "pollLogRetentionDays": 14,
+    }
     spring, winter = body["terms"]
     assert spring["code"] == "12027" and spring["name"] == "Spring 2027"
     assert spring["openCount"] == 1

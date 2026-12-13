@@ -6,6 +6,15 @@ const at = (iso: string) => Date.parse(iso);
 const meta = (lastPollAt: string | null): Meta => ({
   defaultTerm: "12027",
   pollSeconds: 30,
+  rules: {
+    changeGuardSeconds: 600,
+    changeGuardMinimum: 50,
+    changeGuardRatio: 0.02,
+    watchLimit: 15,
+    minAccountAgeDays: 7,
+    catalogRefreshHours: 6,
+    pollLogRetentionDays: 14,
+  },
   terms: [
     { code: "12027", name: "Spring 2027", catalogs: [], lastPollAt, openCount: 0 },
     { code: "02027", name: "Winter 2027", catalogs: [], lastPollAt: null, openCount: 0 },
