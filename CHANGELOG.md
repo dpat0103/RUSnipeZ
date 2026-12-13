@@ -7,6 +7,13 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+### Added
+
+- `GET /api/v1/meta` returns `rules`: the outage guard's wait and thresholds, the watch
+  limit, the minimum Discord account age, the catalog refresh interval and how long the
+  check log is kept. How it works quotes these instead of its own copies, so it changes
+  when the service does. (#145)
+
 ### Fixed
 
 - How it works said the outage guard waits 2 minutes and that no stale list from Rutgers had
