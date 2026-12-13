@@ -405,6 +405,29 @@ describe("how it works page", () => {
     expect(page).not.toHaveTextContent(/10 min|15 sections|7 days old|Kept 14 days|every 30 s/);
   });
 
+  it("opens Engineering with a jump list to every section", async () => {
+    renderAt("/how-it-works?view=engineering");
+    const toc = await screen.findByRole("navigation", { name: "On this page" });
+    const links = within(toc).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual([
+      "Design decisions", "Detecting an opening", "The stale-list guard", "Delivering alerts", "The Discord bot",
+      "Staying up", "Data and history", "Search", "API", "Stack and testing",
+    ]);
+    for (const link of links) {
+      const id = link.getAttribute("href")!.slice(1);
+      expect(document.getElementById(id)).toHaveTextContent(link.textContent!);
+    }
+  });
+
+  it("tells the stale-list incidents honestly, and why each design choice was made", async () => {
+    renderAt("/how-it-works?view=engineering");
+    expect(await screen.findByText("Two got through.")).toBeInTheDocument();
+    const decisions = screen.getByRole("table", { name: "Design decisions" });
+    expect(within(decisions).getByRole("columnheader", { name: "What it costs" })).toBeInTheDocument();
+    expect(within(decisions).getByRole("rowheader", { name: "Wait 10 min before trusting a mass change" })).toBeInTheDocument();
+    await waitFor(() => expect(document.body).toHaveTextContent("99.8% of minutes had a successful check"));
+  });
+
   it("states the change guard's current 10 minute wait", async () => {
     renderAt("/how-it-works?view=engineering");
     expect(await screen.findByText("change guard hold")).toBeInTheDocument();

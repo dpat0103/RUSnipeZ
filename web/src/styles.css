@@ -2925,44 +2925,6 @@ a.index:hover {
   max-width: 72ch;
 }
 
-.numbers {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1px;
-  margin: 20px 0 8px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--border);
-}
-
-@media (min-width: 760px) {
-  .numbers {
-    grid-template-columns: repeat(5, 1fr);
-  }
-}
-
-.numbers > div {
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  gap: 2px;
-  padding: 14px 16px;
-  background: var(--surface);
-}
-
-.numbers dd {
-  margin: 0;
-  color: var(--text);
-  font: 800 24px/1.1 var(--font-display);
-  font-variant-numeric: tabular-nums;
-}
-
-.numbers dt {
-  color: var(--text-3);
-  font-size: 13px;
-}
-
 .flow,
 .cards {
   display: grid;
@@ -3251,6 +3213,183 @@ a.index:hover {
 .glossary-details > summary span {
   color: var(--text-3);
   font-size: 14px;
+}
+
+/* Engineering: a jump list, then sections that each open with why they exist. */
+.eng-toc {
+  margin: 20px 0 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.eng-toc > span {
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.prose .eng-toc ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: none;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prose .eng-toc li {
+  margin: 0;
+}
+
+.eng-toc a {
+  display: inline-block;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.eng-toc a:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  color: var(--accent);
+}
+
+.eng-section {
+  padding-top: 8px;
+}
+
+.eng-section + .eng-section {
+  margin-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.prose .eng-why {
+  max-width: 72ch;
+  color: var(--text);
+  font-size: 16px;
+}
+
+.eng-section > ul,
+.eng-section > p,
+.eng-section > details {
+  max-width: 72ch;
+}
+
+.wide-table {
+  overflow-x: auto;
+}
+
+.prose .decisions {
+  max-width: none;
+  min-width: 640px;
+}
+
+.decisions th[scope="row"] {
+  width: 24%;
+  color: var(--text);
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.decisions td:last-child {
+  width: 30%;
+  color: var(--text-3);
+}
+
+/* The stale-list guard, told as a dated incident log. */
+.prose .incident {
+  display: grid;
+  gap: 0;
+  max-width: 80ch;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prose .incident li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 16px;
+  margin: 0;
+  padding: 0 0 18px;
+  font-size: 14px;
+}
+
+.incident li::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 0;
+  left: 127px;
+  width: 2px;
+  background: var(--border);
+}
+
+.incident li:last-child::before {
+  display: none;
+}
+
+.incident time {
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.incident li > div {
+  position: relative;
+  padding-left: 18px;
+}
+
+.incident li > div::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: -7px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.incident li[data-tone="bad"] > div::before {
+  border-color: var(--spn);
+  background: var(--spn);
+}
+
+.incident strong {
+  color: var(--text);
+}
+
+@media (max-width: 560px) {
+  .prose .incident li {
+    grid-template-columns: 1fr;
+    gap: 2px;
+    padding-left: 18px;
+  }
+
+  .incident li::before {
+    left: 5px;
+  }
+
+  .incident li > div::before {
+    left: -18px;
+  }
+
+  .incident time {
+    padding-left: 0;
+  }
 }
 
 /* ------------------------------------------------------------- diagrams */
