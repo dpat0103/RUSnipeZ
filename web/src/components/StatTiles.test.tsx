@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Stats } from "../api/types";
 import { StatTiles } from "./StatTiles";
@@ -48,5 +48,48 @@ describe("tile set", () => {
     expect(labels().at(-1)).toBe("Alerts sent");
     expect(screen.queryByText(/Check to DM|Got in|Seat data age/)).not.toBeInTheDocument();
     expect(grid()).not.toHaveAttribute("data-odd");
+  });
+});
+
+describe("tile explanations", () => {
+  const tile = (label: string) => screen.getByText(label).closest("div")!;
+
+  it("gives every tile its own explanation, reachable by keyboard", () => {
+    render(<StatTiles stats={{ ...stats, alertsSentTotal: 12 }} now={NOW} pollSeconds={30} />);
+    const tiles = screen.getAllByRole("term").map((dt) => dt.closest("div")!);
+    expect(tiles).toHaveLength(6);
+    for (const t of tiles) {
+      expect(t).toHaveAttribute("tabindex", "0");
+      expect(t.querySelector(".tile-explain")?.textContent).not.toBe("");
+    }
+    expect(within(tile("Checks in 24 hours")).getByText(/one look at this term's open sections, every 30 seconds/)).toBeInTheDocument();
+    expect(within(tile("Median open duration")).getByText(/no more than 90 seconds apart/)).toBeInTheDocument();
+  });
+
+  it("says the window is since tracking began while it is under a day", () => {
+    const young = { ...stats, trackingSince: new Date(NOW - 3600_000).toISOString() };
+    render(<StatTiles stats={young} now={NOW} pollSeconds={30} />);
+    const openings = screen.getAllByRole("term")[1]!.closest("div")!;
+    expect(within(openings).getByText(/between two checks, since tracking began/)).toBeInTheDocument();
+  });
+
+  it("hides an explanation on Escape until the tile loses focus", () => {
+    render(<StatTiles stats={stats} now={NOW} pollSeconds={30} />);
+    const checks = tile("Checks in 24 hours");
+    checks.focus();
+    fireEvent.keyDown(checks, { key: "Escape" });
+    expect(checks).toHaveAttribute("data-dismissed");
+    fireEvent.blur(checks);
+    expect(checks).not.toHaveAttribute("data-dismissed");
+  });
+
+  it("hides a hovered explanation on Escape even without focus", () => {
+    render(<StatTiles stats={stats} now={NOW} pollSeconds={30} />);
+    const median = tile("Median open duration");
+    fireEvent.mouseEnter(median);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(median).toHaveAttribute("data-dismissed");
+    fireEvent.mouseLeave(median);
+    expect(median).not.toHaveAttribute("data-dismissed");
   });
 });

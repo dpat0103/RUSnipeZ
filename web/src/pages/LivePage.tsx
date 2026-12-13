@@ -99,29 +99,6 @@ export function LivePage() {
         </p>
       )}
 
-      <details className="metric-notes">
-        <summary>What these numbers mean</summary>
-        <p>
-          Openings count detected closed-to-open section changes, not individual seats; the same
-          section can reopen more than once. Sections already open when tracking began do not count.
-          Rutgers reports availability, not seat counts; some open sections require special permission.
-        </p>
-        <p>
-          The median uses completed intervals that closed in the last 7 days, with opening and
-          closing each bounded by accepted checks no more than {(meta.data?.pollSeconds ?? 30) * 3} seconds apart.
-          Still-open intervals and long gaps in checks
-          are excluded. This can favor shorter intervals; it is a historical summary, not a forecast
-          of how long your seat will last.
-        </p>
-        <p>
-          A check is one look at this term&apos;s open sections, every {meta.data?.pollSeconds ?? 30} seconds.
-          Check counts exclude failed responses, and include responses whose suspicious changes were
-          held back. If no update has been accepted for a few minutes, open sections show as
-          &quot;Open at last update&quot; until one is. Open sections can include
-          indexes Rutgers has not added to its catalog yet; sections tracked counts catalog entries.
-        </p>
-      </details>
-
       <section className="panel" aria-labelledby="feed-title">
         <div className="panel-head">
           <h2 id="feed-title">
