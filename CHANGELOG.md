@@ -22,6 +22,12 @@ add features. Each version is also a GitHub release with the same notes.
   example, the four steps from an open seat to your DM, when to use the bot, Search or
   Insights, the term's weekday-by-hour chart, and short ground rules. The glossary is
   folded away and opens for links to it. (#146)
+- How it works' Engineering tab opens with a jump list, and each section starts with why it
+  exists. New: a table of design decisions with what each one costs, the outage guard told
+  as a dated incident log (including the two stale lists that got through), and how the
+  service stays up: self-restarts, outside health checks, backups and cost caps. Detail
+  such as pseudocode, ranking weights, metric definitions and tables is folded away.
+  (#147)
 
 ### Fixed
 
