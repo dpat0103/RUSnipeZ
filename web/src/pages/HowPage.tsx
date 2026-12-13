@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
-import { Link, useLocation, useSearchParams } from "react-router";
-import { useInsights, useMeta, useStats } from "../api/hooks";
+import { useLocation, useSearchParams } from "react-router";
+import { useMeta, useStats } from "../api/hooks";
+import type { Meta } from "../api/types";
 import {
   AlertFlow,
   ArchitectureDiagram,
@@ -9,11 +10,10 @@ import {
   PollCycle,
   TimingDiagram,
 } from "../components/Diagrams";
-import { DiscordCta } from "../components/DiscordCta";
-import { Glossary } from "../components/Glossary";
 import { GITHUB_URL } from "../lib/config";
-import { duration, formatCount, formatPercent } from "../lib/format";
+import { duration, formatCount } from "../lib/format";
 import { useTerm } from "../lib/hooks";
+import { Overview } from "./how/Overview";
 
 const VIEWS = [
   ["overview", "Overview"],
@@ -23,11 +23,13 @@ type View = (typeof VIEWS)[number][0];
 
 export function HowPage() {
   const [params, setParams] = useSearchParams();
+  const meta = useMeta().data;
   const { hash } = useLocation();
-  // Links to #glossary arrive before the page renders it.
+  // Links to a heading arrive before the page has the data to render it.
+  const ready = Boolean(meta?.rules);
   useEffect(() => {
-    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
-  }, [hash]);
+    if (ready && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash, ready]);
   const view: View = params.get("view") === "engineering" ? "engineering" : "overview";
   const select = (next: View) =>
     setParams(
@@ -59,7 +61,15 @@ export function HowPage() {
         ))}
       </div>
       <div role="tabpanel" id={`panel-${view}`} aria-labelledby={`tab-${view}`}>
-        {view === "overview" ? <Overview /> : <Engineering />}
+        {/* Settings the page quotes come from the service, never from copies typed in here.
+            An older service without `rules` gets the same wait as a slow load. */}
+        {!meta?.rules ? (
+          <p className="lead">Loading…</p>
+        ) : view === "overview" ? (
+          <Overview meta={meta} />
+        ) : (
+          <Engineering meta={meta} />
+        )}
       </div>
     </article>
   );
@@ -78,115 +88,10 @@ function Numbers({ items }: { items: [ReactNode, string][] }) {
   );
 }
 
-const flow = (pollSeconds: number) => [
-  ["Check", `Every ${pollSeconds} seconds, it asks Rutgers which sections are open, for every campus and active term.`],
-  ["Spot", "A section that was full on one check and open on the next just opened."],
-  ["Alert", "Students watching it get a Discord DM within seconds, with a WebReg link that has the index filled in."],
-  ["Remember", "Every opening is recorded, so you can see how often and when a section opens."],
-];
-
-const PAGES = [
-  ["/", "Live", "Openings and closings as they happen, plus totals."],
-  ["/search", "Search", "Any course or section: open now, when it was last open, and its history."],
-  ["/insights", "Insights", "When seats open, how long they last, and which sections are fought over, for this term and past ones."],
-  ["/search", "Discord preview", "Beside the search results, try the same commands as the bot: /snipe, /check, and the alert you would get."],
-] as const;
-
-function Overview() {
-  const meta = useMeta().data;
-  // Every figure is for the term picked in the header, the same numbers the
-  // Live and Insights pages show for it.
-  const { term } = useTerm();
-  const termStats = useStats(term, term !== undefined).data;
-  const overall = useInsights(term, "day").data?.overall;
-  const fiveMinutes = overall?.goneWithin.find((g) => g.seconds === 300)?.share;
-  // Settings the page quotes come from the service, never from copies typed in here.
-  // An older service without `rules` gets the same wait as a slow load.
-  if (!meta?.rules) return <p className="lead">Loading…</p>;
-  const { pollSeconds } = meta;
-  return (
-    <>
-      <p className="lead">
-        RU SnipeZ watches every Rutgers course section and tells students the moment a seat opens.
-      </p>
-      <Numbers
-        items={[
-          [termStats ? formatCount(termStats.sectionsTracked) : "…", "sections watched this term"],
-          [`${pollSeconds} s`, "between checks"],
-          [formatCount(termStats?.checks24h ?? Math.round(86400 / pollSeconds)), "checks a day, per term"],
-          ["3", "campuses, plus off-campus sites"],
-          ["0", "NetIDs or passwords asked"],
-        ]}
-      />
-
-      <h2>The problem</h2>
-      <p>
-        Popular sections fill in the first hours of registration, and most have no waitlist. When someone
-        drops, the seat goes to whoever refreshes WebReg first
-        {fiveMinutes != null ? (
-          <>
-            : this term, <strong>{formatPercent(fiveMinutes)}</strong> of freed seats were taken within
-            5 minutes
-          </>
-        ) : null}
-        . Students end up checking the same index by hand, sometimes for days.
-      </p>
-
-      <h2>What RU SnipeZ does</h2>
-      <ol className="flow">
-        {flow(pollSeconds).map(([title, text]) => (
-          <li key={title}>
-            <strong>{title}</strong>
-            <span>{text}</span>
-          </li>
-        ))}
-      </ol>
-
-      <h2>What this website shows</h2>
-      <div className="cards">
-        {PAGES.map(([to, title, text]) => (
-          <Link className="card-link" key={title} to={to}>
-            <strong>{title}</strong>
-            <span>{text}</span>
-          </Link>
-        ))}
-      </div>
-
-      <div className="callouts">
-        <section>
-          <h2>Reliable by design</h2>
-          <p>
-            Several times an hour Rutgers serves an outdated list, usually for under a minute, which
-            would make thousands of sections look like they closed and reopened. RU SnipeZ holds any
-            change that big for {duration(meta.rules.changeGuardSeconds)} before believing it, so an
-            outdated list never becomes a false alert.
-          </p>
-        </section>
-        <section>
-          <h2>Private by design</h2>
-          <p>
-            RU SnipeZ never asks for a NetID or password and never registers for anyone. You click the
-            link and sign in to WebReg yourself.
-          </p>
-        </section>
-      </div>
-
-      <h2 id="glossary">Glossary</h2>
-      <p>Rutgers shorthand you will see on courses and sections.</p>
-      <Glossary />
-
-      <DiscordCta compact />
-    </>
-  );
-}
-
-function Engineering() {
-  const meta = useMeta().data;
+function Engineering({ meta }: { meta: Meta }) {
   const { term, info } = useTerm();
   const speed = useStats(term, term !== undefined).data?.medianAlertSeconds7d;
   const nb = info?.catalogs.find((c) => c.campus === "NB");
-  // An older service without `rules` gets the same wait as a slow load.
-  if (!meta?.rules) return <p className="lead">Loading…</p>;
   const { pollSeconds, rules } = meta;
   return (
     <>

@@ -343,24 +343,45 @@ describe("live page", () => {
 });
 
 describe("how it works page", () => {
-  it("shows the same per-term daily checks figure as the Live page", async () => {
+  it("leads with what students need: how often seats open and how fast they go", async () => {
     renderAt("/how-it-works");
-    const figure = (await screen.findByText("checks a day, per term")).parentElement!;
-    await waitFor(() => expect(figure).toHaveTextContent("2,880"));
-    expect(screen.queryByText("5,759")).not.toBeInTheDocument();
+    const opened = (await screen.findByText("times a full section opened in Spring 2027")).parentElement!;
+    await waitFor(() => expect(opened).toHaveTextContent("42"));
+    expect(await screen.findByText("32.5%")).toBeInTheDocument();
     expect(screen.getByText("between checks").parentElement).toHaveTextContent("30 s");
+    expect(screen.getByText("from a check to your DM").parentElement).toHaveTextContent("1.4 s");
   });
 
   it("scopes the overview's figures to the selected term", async () => {
     renderAt("/how-it-works?term=02027");
-    const tracked = (await screen.findByText("sections watched this term")).parentElement!;
-    await waitFor(() => expect(tracked).toHaveTextContent("233"));
+    const opened = (await screen.findByText("times a full section opened in Winter 2027")).parentElement!;
+    await waitFor(() => expect(opened).toHaveTextContent("8"));
   });
 
-  it("leads with how fast freed seats go, and links to Insights", async () => {
+  it("proves the problem with the term's most-opened section, linked to its history", async () => {
     renderAt("/how-it-works");
-    expect(await screen.findByText("32.5%")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Insights When seats open/ })).toHaveAttribute("href", "/insights");
+    const example = await screen.findByRole("complementary", { name: "A real section" });
+    expect(example).toHaveTextContent("01:198:121 Introduction To Computer Science, section 42 opened 12 times");
+    expect(example).toHaveTextContent("a median of 4 min");
+    expect(within(example).getByRole("link", { name: "See its history" })).toHaveAttribute("href", "/search?q=25628");
+  });
+
+  it("says when to use the bot, Search and Insights", async () => {
+    renderAt("/how-it-works");
+    expect(await screen.findByRole("link", { name: /Search Use it when: You are choosing/ })).toHaveAttribute("href", "/search");
+    expect(screen.getByRole("link", { name: /Insights Use it when: You want the bigger picture/ })).toHaveAttribute("href", "/insights");
+    expect(screen.getByText(/up to 15 sections a term/)).toBeInTheDocument();
+  });
+
+  it("keeps the glossary folded unless a link asks for it", async () => {
+    renderAt("/how-it-works");
+    expect(await screen.findByText("Glossary")).toBeInTheDocument();
+    expect(document.getElementById("glossary")).not.toHaveAttribute("open");
+  });
+
+  it("opens the glossary for links to #glossary", async () => {
+    renderAt("/how-it-works#glossary");
+    await waitFor(() => expect(document.getElementById("glossary")).toHaveAttribute("open"));
   });
 
   it("quotes the running service's settings, not copies typed into the page", async () => {
