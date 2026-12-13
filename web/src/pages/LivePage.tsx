@@ -31,6 +31,7 @@ export function LivePage() {
     if (term && term !== terms[0]?.code) params.set("term", term);
     return `/search?${params}`;
   };
+  const insightsLink = { pathname: "/insights", search: term && term !== terms[0]?.code ? `?term=${term}` : "" };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     navigate(searchFor(query.trim()));
@@ -80,16 +81,21 @@ export function LivePage() {
           Figures could not refresh. {stats.data ? "Last known values are shown." : "Figures are unavailable."} Retrying automatically.
         </p>
       )}
+      <div className="tiles-head">
+        <h2 id="glance-title" className="section-title">
+          {info?.name ? `${info.name} at a glance` : "At a glance"}
+        </h2>
+        <Link className="button insights-cta" to={insightsLink}>
+          See insights by day, week and month →
+        </Link>
+      </div>
       <StatTiles key={term} stats={stats.data} now={now} pollSeconds={meta.data?.pollSeconds ?? 30} error={stats.isError} />
       {info && (
         <p className="caption">
           {info.name ?? term} only, all campuses including off-campus locations
           {stats.data?.trackingSince &&
             ` · ${plural(stats.data.openingsTotal, "opening")} recorded since ${dateTime(stats.data.trackingSince)}`}
-          .{" "}
-          <Link className="more-insights" to={{ pathname: "/insights", search: term && term !== terms[0]?.code ? `?term=${term}` : "" }}>
-            More insights by day, week and month →
-          </Link>
+          .
         </p>
       )}
 

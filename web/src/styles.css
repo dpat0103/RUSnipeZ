@@ -830,6 +830,26 @@ select {
 
 /* ----------------------------------------------------------------- tiles */
 
+/* The tiles' title, with the way into Insights beside it so it isn't fine print. */
+.tiles-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: -8px;
+}
+
+.tiles-head .section-title {
+  margin: 0;
+}
+
+.button.insights-cta {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  color: var(--accent);
+  white-space: normal;
+}
+
 .tiles {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -3632,9 +3652,6 @@ a.index:hover {
   font-size: 12px;
 }
 
-.more-insights {
-  font-weight: 700;
-}
 
 .contested {
   display: flex;

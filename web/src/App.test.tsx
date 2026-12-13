@@ -728,7 +728,7 @@ describe("insights page", () => {
     // A past term means nothing to the live page; it falls back to the default.
     expect(await screen.findByRole("heading", { name: "Latest changes · Spring 2027" })).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Past terms" })).not.toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: /More insights/ })).toHaveAttribute("href", "/insights");
+    expect(await screen.findByRole("link", { name: /See insights by day, week and month/ })).toHaveAttribute("href", "/insights");
     expect(screen.getByRole("link", { name: "Insights" })).toHaveAttribute("href", "/insights?term=92026");
   });
 });
