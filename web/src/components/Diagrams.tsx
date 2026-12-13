@@ -39,7 +39,7 @@ export function ArchitectureDiagram() {
         <div className="arch-col">
           <span className="arch-label">Rutgers Schedule of Classes</span>
           <Node title="openSections.json" tag="every 30 s" tone="source">
-            Every open index, about 15,000
+            Every open index in a term
           </Node>
           <Node title="courses.json" tag="every 6 h" tone="source">
             Full catalog, per campus
@@ -98,7 +98,7 @@ export function ArchitectureDiagram() {
 const CYCLE = [
   ["Fetch", "openSections.json for the term: every open index"],
   ["Diff", "Against open rows in the database: opened = now − before, closed = before − now"],
-  ["Guard", "A mass change is held until it lasts 120 s"],
+  ["Guard", "A mass change is held until it lasts 10 minutes"],
   ["Write", "Openings, closings, one alert per watcher and the poll row, in one transaction"],
   ["Notify", "On commit, NOTIFY wakes the dispatcher; the website sees it on its next request"],
 ] as const;
@@ -121,11 +121,11 @@ export function PollCycle() {
 }
 
 const DELIVERY = [
-  ["Queue", "The poll's transaction inserts an alert per watcher; snoozed watches and banned users are skipped"],
+  ["Queue", "The poll's transaction inserts an alert per watcher; snoozed watches, banned users and people who left the server are skipped"],
   ["Wake", "PostgreSQL delivers NOTIFY on commit; a 15 s idle check catches retries"],
   ["Claim", "Due alerts are leased for 2 minutes, oldest watches first (FOR UPDATE SKIP LOCKED)"],
   ["Send", "A DM with Register, Snooze 1h, Stop watching and I got in; a private thread if DMs are closed"],
-  ["Record", "sent_at for the speed metric, or a retry from 30 s up to 8 min, then failed"],
+  ["Record", "sent_at for the speed metric, or a retry from 30 s up to 8 min. A retry whose seat has closed is dropped, and a sent DM is edited to \"Closed again\" when the seat closes"],
 ] as const;
 
 /** From an opening to a direct message. */
@@ -170,7 +170,7 @@ export function ChangeGuardDiagram() {
             </Node>
             <div className="guard-split guard-inner">
               <div className="guard-path">
-                <span className="guard-when">still there after 120 s</span>
+                <span className="guard-when">still there after 10 min</span>
                 <Node title="Apply" tone="client">
                   A real mass change
                 </Node>
@@ -186,8 +186,9 @@ export function ChangeGuardDiagram() {
         </div>
       </div>
       <figcaption>
-        The stale snapshot lasted about a minute, two checks, so a rule that confirms after two matching
-        checks would have accepted it. Time, not repetition, tells them apart.
+        Stale lists usually last a minute, two checks, so a rule that confirms after two matching checks
+        would accept them. Time, not repetition, tells them apart, and the time has to cover the
+        longest stale list seen: 2 minutes did not, 10 minutes does.
       </figcaption>
     </figure>
   );
@@ -224,12 +225,14 @@ export function TimingDiagram() {
 export function DataModel() {
   const tables = [
     ["openings", "One per opening", "opened_at and closed_at, each with the check before it", "Kept for good"],
-    ["polls", "One per check", "ok, held or error, with counts. Feeds uptime", "Kept 14 days"],
-    ["sections", "One per index", "Course, section number, instructors, campus: for names and joins", "Rebuilt with the catalog"],
+    ["polls", "One per check", "ok, held or error, with counts and the list's fingerprint. Feeds uptime", "Kept 14 days"],
+    ["poll_hours", "One per term and hour", "Checks, held, failed, minutes covered, changes applied", "Kept for good"],
+    ["sections", "One per index", "Course, section number, instructors, campus: for names and joins", "Marked removed_at when Rutgers drops one"],
     ["catalogs", "One per term and campus", "The normalized catalog, gzipped, with a content-hash ETag", "Replaced on change"],
-    ["users · identities", "One per person · per Discord account", "Limits and bans attach to the person", "Kept while in use"],
+    ["users · identities", "One per person · per Discord account", "Limits and bans attach to the person", "User rows never deleted; identities removed on request"],
     ["watches", "One per person and section", "Unique, 15 per term, optional snooze", "Removed with their term"],
     ["alerts", "One per watcher per opening", "The outbox: status, attempts, sent_at, and the button pressed", "Unlinked, never deleted"],
+    ["alert_deliveries", "One per delivery attempt", "Which account was tried, when, and sent, refused or retried", "Kept with its alert"],
   ] as const;
   return (
     <div className="tables">

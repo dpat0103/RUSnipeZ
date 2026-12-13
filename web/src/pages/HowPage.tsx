@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
-import { useMeta, useStats } from "../api/hooks";
+import { useInsights, useMeta, useStats } from "../api/hooks";
 import {
   AlertFlow,
   ArchitectureDiagram,
@@ -12,7 +12,8 @@ import {
 import { DiscordCta } from "../components/DiscordCta";
 import { Glossary } from "../components/Glossary";
 import { GITHUB_URL } from "../lib/config";
-import { duration, formatCount } from "../lib/format";
+import { formatCount, formatPercent } from "../lib/format";
+import { useTerm } from "../lib/hooks";
 
 const VIEWS = [
   ["overview", "Overview"],
@@ -87,17 +88,19 @@ const FLOW = [
 const PAGES = [
   ["/", "Live", "Openings and closings as they happen, plus totals."],
   ["/search", "Search", "Any course or section: open now, when it was last open, and its history."],
+  ["/insights", "Insights", "When seats open, how long they last, and which sections are fought over, for this term and past ones."],
   ["/search", "Discord preview", "Beside the search results, try the same commands as the bot: /snipe, /check, and the alert you would get."],
 ] as const;
 
 function Overview() {
   const meta = useMeta().data;
-  const stats = useStats().data;
-  // A check is one look at a term's open sections, so the daily figure is per
-  // term: the default term's, the same number the Live page opens on.
-  const termStats = useStats(meta?.defaultTerm, meta !== undefined).data;
+  // Every figure is for the term picked in the header, the same numbers the
+  // Live and Insights pages show for it.
+  const { term } = useTerm();
+  const termStats = useStats(term, term !== undefined).data;
+  const overall = useInsights(term, "day").data?.overall;
   const pollSeconds = meta?.pollSeconds ?? 30;
-  const median = stats?.medianOpenSeconds7d;
+  const fiveMinutes = overall?.goneWithin.find((g) => g.seconds === 300)?.share;
   return (
     <>
       <p className="lead">
@@ -105,7 +108,7 @@ function Overview() {
       </p>
       <Numbers
         items={[
-          [stats ? formatCount(stats.sectionsTracked) : "15,000+", "sections watched"],
+          [termStats ? formatCount(termStats.sectionsTracked) : "…", "sections watched this term"],
           [`${pollSeconds} s`, "between checks"],
           [formatCount(termStats?.checks24h ?? Math.round(86400 / pollSeconds)), "checks a day, per term"],
           ["3", "campuses, plus off-campus sites"],
@@ -117,9 +120,10 @@ function Overview() {
       <p>
         Popular sections fill in the first hours of registration, and most have no waitlist. When someone
         drops, the seat goes to whoever refreshes WebReg first
-        {median != null ? (
+        {fiveMinutes != null ? (
           <>
-            , and a freed seat lasts a median of <strong>{duration(median)}</strong> before someone takes it
+            : this term, <strong>{formatPercent(fiveMinutes)}</strong> of freed seats were taken within
+            5 minutes
           </>
         ) : null}
         . Students end up checking the same index by hand, sometimes for days.
@@ -149,9 +153,10 @@ function Overview() {
         <section>
           <h2>Reliable by design</h2>
           <p>
-            Rutgers sometimes serves an outdated list for about a minute, which would make thousands of
-            sections look like they closed and reopened. RU SnipeZ recognizes it and waits it out, so
-            nobody gets a false alert.
+            Several times an hour Rutgers serves an outdated list, usually for under a minute, which
+            would make thousands of sections look like they closed and reopened. RU SnipeZ holds any
+            change that big for 10 minutes before believing it, so an outdated list never becomes a
+            false alert.
           </p>
         </section>
         <section>
@@ -173,7 +178,10 @@ function Overview() {
 }
 
 function Engineering() {
-  const speed = useStats().data?.medianAlertSeconds7d;
+  const meta = useMeta().data;
+  const { term, info } = useTerm();
+  const speed = useStats(term, term !== undefined).data?.medianAlertSeconds7d;
+  const nb = info?.catalogs.find((c) => c.campus === "NB");
   return (
     <>
       <p className="lead">
@@ -183,9 +191,9 @@ function Engineering() {
 
       <Numbers
         items={[
-          ["~15,000", "open indexes per check"],
-          ["30 s", "check cadence, Rutgers' cache floor"],
-          ["120 s", "change guard hold"],
+          [info ? formatCount(info.openCount) : "…", "open indexes in the last check"],
+          [`${meta?.pollSeconds ?? 30} s`, "check cadence, Rutgers' cache floor"],
+          ["10 min", "change guard hold"],
           [speed != null ? `${speed.toFixed(1)} s` : "~1 s", "check to Discord DM, median"],
           ["0.4–3 ms", "per search keystroke"],
         ]}
@@ -196,8 +204,9 @@ function Engineering() {
 
       <h2>Detecting an opening</h2>
       <p>
-        <code>openSections.json</code> returns every open index for the university (about 15,000
-        five-digit strings). Detection is a set difference against the stored open set:
+        <code>openSections.json</code> returns every open index in a term for the whole university
+        {info ? <> ({formatCount(info.openCount)} five-digit strings in the last check)</> : null}.
+        Detection is a set difference against the stored open set:
       </p>
       <PollCycle />
       <details className="code-details">
@@ -234,14 +243,19 @@ function Engineering() {
 
       <h2>The change guard</h2>
       <p>
-        Rutgers&apos; endpoint is load-balanced, and one backend appears to serve a frozen old snapshot. In our
-        first live run it appeared at 18:02, 18:17 and 18:32: every 15 minutes, for about a minute,
+        Rutgers&apos; endpoint sits behind a load balancer with four servers. Rutgers refreshes the
+        data every 15 minutes, and whichever server rebuilds its cache right after the refresh serves
+        an incomplete list for a while. In our first live run it appeared at 18:02, 18:17 and 18:32:
         4,308 sections vanished and 19 long-closed ones reappeared.
       </p>
       <ChangeGuardDiagram />
       <p>
-        It keeps happening: held polls cluster at :02, :17, :32 and :47 past the hour Eastern, about
-        one minute each, and none has ever been applied.
+        It keeps happening: about 45 times a day per term, clustered at :02, :17, :32 and :47 past the
+        hour Eastern, nearly all 30 to 60 seconds long. The guard first waited 2 minutes. On 20
+        November and 5 December a stale list lasted about 3 minutes, got through, and was recorded as
+        about 3,700 sections closing and reopening. Both were removed from the history, the wait
+        became 10 minutes, and since v3.11 the guard&apos;s state survives a restart. No genuine
+        change that large has been seen; a normal check changes at most a few dozen sections.
       </p>
 
       <h2>Delivering alerts</h2>
@@ -275,6 +289,14 @@ function Engineering() {
           simultaneous commands cannot slip past the limit.
         </li>
         <li>Alert buttons carry the watch and alert in their IDs, so they keep working after a restart.</li>
+        <li>
+          Your first <code>/snipe</code> sends a short DM, so closed DMs show up right away instead of
+          when a seat opens, and <code>/check</code> has a button that sends a test alert.
+        </li>
+        <li>
+          Someone who leaves the server keeps their watches but gets no alerts until they use a
+          command again.
+        </li>
         <li>
           It works in one server only: commands are registered there, and it leaves any other server
           it is added to. The server&apos;s channels and permissions are applied from code.
@@ -334,11 +356,20 @@ function Engineering() {
 
       <h2>Search</h2>
       <p>
-        Search runs in the browser. The campus catalog (11,276 sections for Spring 2027 New
-        Brunswick, 293 kB gzipped) is downloaded once, cached by ETag, and indexed once: each course
-        gets lowercase title, code, instructor and department strings, which takes about 12 ms.
-        Every keystroke then scores all 4,546 courses in memory in 0.4 to 3 ms (measured on a
-        laptop), and React renders only the current page of 20 courses.
+        Search runs in the browser. The campus catalog
+        {nb ? (
+          <>
+            {" "}
+            ({formatCount(nb.sections)} sections in {formatCount(nb.courses)} courses for {info?.name ?? "this term"} New
+            Brunswick)
+          </>
+        ) : null}{" "}
+        is downloaded once, gzipped and cached by ETag, and indexed once: each course gets lowercase
+        title, code, instructor and department strings, which takes about 12 ms. Every keystroke then
+        scores every course in memory in 0.4 to 3 ms (measured on a laptop), and React renders only
+        the current page of 20 courses. Course filters (subject, core code, level, credits) skip a
+        course before it is scored; section filters (days, time, location, format, open now) then
+        keep only the sections that match.
       </p>
       <ol>
         <li>
@@ -399,7 +430,7 @@ function Engineering() {
           </tr>
           <tr>
             <td>
-              <code>GET /api/v1/stats</code>
+              <code>GET /api/v1/stats</code>, <code>/terms/:term/stats</code>
             </td>
             <td>10 s</td>
           </tr>
@@ -420,6 +451,18 @@ function Engineering() {
               <code>GET /api/v1/terms/:term/catalogs/:campus</code>
             </td>
             <td>5 min browser, 1 h CDN, ETag</td>
+          </tr>
+          <tr>
+            <td>
+              <code>GET /api/v1/terms/:term/insights</code>, <code>/insights/contested</code>
+            </td>
+            <td>2 min browser, 5 min CDN; a finished term 1 day and 7 days</td>
+          </tr>
+          <tr>
+            <td>
+              <code>GET /api/health</code>
+            </td>
+            <td>Not cached: database reachable, alerts waiting and for how long</td>
           </tr>
         </tbody>
       </table>

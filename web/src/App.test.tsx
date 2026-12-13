@@ -341,6 +341,26 @@ describe("how it works page", () => {
     expect(screen.queryByText("5,759")).not.toBeInTheDocument();
     expect(screen.getByText("between checks").parentElement).toHaveTextContent("30 s");
   });
+
+  it("scopes the overview's figures to the selected term", async () => {
+    renderAt("/how-it-works?term=02027");
+    const tracked = (await screen.findByText("sections watched this term")).parentElement!;
+    await waitFor(() => expect(tracked).toHaveTextContent("233"));
+  });
+
+  it("leads with how fast freed seats go, and links to Insights", async () => {
+    renderAt("/how-it-works");
+    expect(await screen.findByText("32.5%")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Insights When seats open/ })).toHaveAttribute("href", "/insights");
+  });
+
+  it("states the change guard's current 10 minute wait", async () => {
+    renderAt("/how-it-works?view=engineering");
+    expect(await screen.findByText("change guard hold")).toBeInTheDocument();
+    expect(screen.getByText("change guard hold").parentElement).toHaveTextContent("10 min");
+    expect(document.body).not.toHaveTextContent(/120 s/);
+    expect(document.body).not.toHaveTextContent(/none has ever been applied/);
+  });
 });
 
 describe("sections Rutgers has not listed", () => {
