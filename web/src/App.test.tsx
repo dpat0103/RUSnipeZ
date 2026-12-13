@@ -373,6 +373,16 @@ describe("how it works page", () => {
     expect(screen.getByText(/up to 15 sections a term/)).toBeInTheDocument();
   });
 
+  it("tells where RU SnipeZ came from, then and now", async () => {
+    renderAt("/how-it-works");
+    expect(await screen.findByRole("heading", { name: "How it started" })).toBeInTheDocument();
+    expect(screen.getByText("A Discord bot for one student community.")).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: "Then and now" });
+    const covered = within(table).getByRole("row", { name: /Sections covered/ });
+    expect(covered).toHaveTextContent("7,224, New Brunswick undergraduate only");
+    await waitFor(() => expect(covered).toHaveTextContent("15,657, all three campuses"));
+  });
+
   it("keeps the glossary folded unless a link asks for it", async () => {
     renderAt("/how-it-works");
     expect(await screen.findByText("Glossary")).toBeInTheDocument();

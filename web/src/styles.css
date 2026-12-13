@@ -3305,7 +3305,7 @@ a.index:hover {
   color: var(--text-3);
 }
 
-/* The stale-list guard, told as a dated incident log. */
+/* The stale-list guard, told as a dated incident log; the origin story reuses it. */
 .prose .incident {
   display: grid;
   gap: 0;
@@ -3370,6 +3370,17 @@ a.index:hover {
 
 .incident strong {
   color: var(--text);
+}
+
+.story + .wide-table table th[scope="row"] {
+  color: var(--text);
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.prose .story + .wide-table table {
+  max-width: 80ch;
 }
 
 @media (max-width: 560px) {

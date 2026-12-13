@@ -10,6 +10,7 @@ import { duration, formatCount, formatPercent, nameCase, plural } from "../../li
 import { useTerm } from "../../lib/hooks";
 import { live } from "./live";
 import { Figures } from "./parts";
+import { Story } from "./Story";
 
 const MOST_OPENED = { period: "day", span: "term", campus: "", subject: "" } as const;
 
@@ -158,6 +159,13 @@ export function Overview({ meta }: { meta: Meta }) {
           </p>
         </>
       ) : null}
+
+      <h2>How it started</h2>
+      <p>
+        RU SnipeZ began in 2023 as a Discord bot for a student community. The idea has not changed: watch
+        the section, message the student. Nearly everything underneath it has.
+      </p>
+      <Story sections={stats.data?.sectionsTracked} pollSeconds={pollSeconds} />
 
       <h2>Ground rules</h2>
       <ul className="ground-rules">
