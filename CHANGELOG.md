@@ -29,6 +29,12 @@ add features. Each version is also a GitHub release with the same notes.
   such as pseudocode, ranking weights, metric definitions and tables is folded away.
   (#147)
 
+### Added
+
+- How it works tells where RU SnipeZ came from: a dated timeline from the 2023 Discord bot
+  to Insights, and a then-and-now table of how course data, coverage, checking, history
+  and testing changed. (#148)
+
 ### Fixed
 
 - How it works said the outage guard waits 2 minutes and that no stale list from Rutgers had
