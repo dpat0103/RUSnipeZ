@@ -7,6 +7,11 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+### Changed
+
+- The homepage stat tiles have a heading with a **See insights by day, week and month**
+  button beside it, instead of a link at the end of the caption. (#140)
+
 ## [3.11.0] - 2026-12-11
 
 ### Added
