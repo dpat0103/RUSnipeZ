@@ -11,6 +11,9 @@ add features. Each version is also a GitHub release with the same notes.
 
 - The homepage stat tiles have a heading with a **See insights by day, week and month**
   button beside it, instead of a link at the end of the caption. (#140)
+- Each homepage stat tile explains itself: point at it, tab to it or tap it to see what
+  the number counts and its caveats. This replaces the **What these numbers mean**
+  section under the tiles. (#141)
 
 ## [3.11.0] - 2026-12-11
 
