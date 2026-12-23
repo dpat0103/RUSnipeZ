@@ -23,6 +23,7 @@ COMMANDS = [
     ("/check", "List what you are watching, and send yourself a test alert."),
     ("/remove <index>", "Stop watching a section."),
     ("/clear", "Stop watching everything, after a confirmation."),
+    ("/forgetme", "Delete what RU SnipeZ stores about you, after a confirmation."),
     ("/lastopen <index>", "When a section was last open, and how often it opens."),
     ("/course <code>", "Every section of a course, with live status."),
     ("/status", "When Rutgers was last checked, and uptime."),
@@ -195,6 +196,31 @@ def clear_prompt_embed(count: int) -> discord.Embed:
         return discord.Embed(title="Your list is already empty.", colour=MUTED)
     what = "your 1 section" if count == 1 else f"all {count} sections"
     return discord.Embed(title=f"Stop watching {what}?", colour=WARN)
+
+
+def forget_prompt_embed() -> discord.Embed:
+    embed = discord.Embed(title="Delete your RU SnipeZ data?", colour=WARN)
+    embed.description = (
+        "**Deleted:** your Discord ID, every section you watch, and where your alerts were "
+        "sent. Alerts stop. This can't be undone.\n"
+        "**Kept:** a blank entry with nothing that identifies you, and counts of alerts sent, "
+        "so our totals stay right.\n"
+        "Messages already in your DMs stay there. Using a command again starts you fresh."
+    )
+    return embed
+
+
+FORGET_RESULTS = {
+    "deleted": "Your data is deleted.",
+    "unknown": "Nothing is stored about you.",
+    "banned": "You're banned from the bot, so your data can't be deleted here. Ask the owner.",
+}
+
+
+def forgot_embed(result: str) -> discord.Embed:
+    return discord.Embed(
+        title=FORGET_RESULTS[result], colour=ERROR if result == "banned" else MUTED
+    )
 
 
 def alert_embed(job) -> discord.Embed:

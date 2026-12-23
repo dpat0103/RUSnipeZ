@@ -1,6 +1,6 @@
-"""Slash commands: /snipe, /check, /remove and /clear for watches, then
-/lastopen and /course for lookups. Replies are ephemeral, so a person's list is
-visible only to them.
+"""Slash commands: /snipe, /check, /remove and /clear for watches, /forgetme to
+delete your data, then /lastopen and /course for lookups. Replies are ephemeral,
+so a person's list is visible only to them.
 
 Every command that reads the database defers first. Discord drops an
 interaction that gets no response within 3 seconds, and a busy database during
@@ -16,7 +16,7 @@ from discord import app_commands
 
 from rusnipez.bot import embeds
 from rusnipez.bot.alerts import CheckView
-from rusnipez.services import reports, watches
+from rusnipez.services import reports, users, watches
 
 if TYPE_CHECKING:
     from rusnipez.bot.client import SnipeBot
@@ -54,6 +54,29 @@ class ClearConfirm(discord.ui.View):
     async def cancel(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
         await interaction.response.edit_message(
             embed=discord.Embed(title="Kept your list.", colour=embeds.MUTED), view=None
+        )
+
+
+class ForgetConfirm(discord.ui.View):
+    """Shown only to the person who ran /forgetme, so the presser is that person."""
+
+    def __init__(self, bot: SnipeBot) -> None:
+        super().__init__(timeout=60)
+        self.bot = bot
+
+    @discord.ui.button(label="Delete my data", style=discord.ButtonStyle.danger)
+    async def confirm(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
+        await interaction.response.defer()
+        async with self.bot.sessions.begin() as session:
+            result = await users.forget(
+                session, "discord", str(interaction.user.id), datetime.now(UTC)
+            )
+        await interaction.edit_original_response(embed=embeds.forgot_embed(result), view=None)
+
+    @discord.ui.button(label="Cancel")
+    async def cancel(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
+        await interaction.response.edit_message(
+            embed=discord.Embed(title="Nothing was deleted.", colour=embeds.MUTED), view=None
         )
 
 
@@ -180,6 +203,14 @@ def register(bot: SnipeBot) -> None:
             await interaction.followup.send(
                 embed=embed, view=ClearConfirm(bot, user.id), ephemeral=True
             )
+
+    @tree.command(
+        name="forgetme", description="Delete what RU SnipeZ stores about you.", guild=guild
+    )
+    async def forgetme(interaction: discord.Interaction) -> None:
+        await interaction.response.send_message(
+            embed=embeds.forget_prompt_embed(), view=ForgetConfirm(bot), ephemeral=True
+        )
 
 
 def register_info(bot: SnipeBot) -> None:

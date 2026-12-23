@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from sqlalchemy import func, select
 
-from rusnipez.db.models import Identity, User, Watch
+from rusnipez.db.models import Alert, AlertDelivery, Identity, User, Watch
 from rusnipez.services import users, watches
 from tests.conftest import T0, Clock
 from tests.test_alerts import alerts, open_after_baseline
@@ -88,6 +88,53 @@ async def test_merged_users_get_no_alerts(sessions) -> None:
         (await session.get_one(User, merged.id)).merged_into_id = survivor.id
     await open_after_baseline(sessions, Clock(), "10001")
     assert await alerts(sessions) == []
+
+
+async def test_deleting_forgets_where_their_alerts_were_posted(sessions) -> None:
+    await seed_sections(sessions, "10001")
+    leaving, staying = await new_user(sessions, "1001"), await new_user(sessions, "1002")
+    for user in (leaving, staying):
+        await add(sessions, user, "10001")
+    await open_after_baseline(sessions, Clock(), "10001")
+    async with sessions.begin() as session:
+        rows = await session.execute(
+            select(Alert.id, Identity.id, Identity.subject)
+            .join(Watch, Watch.id == Alert.watch_id)
+            .join(Identity, Identity.user_id == Watch.user_id)
+        )
+        for alert_id, identity_id, subject in rows.all():
+            session.add(
+                AlertDelivery(
+                    alert_id=alert_id,
+                    identity_id=identity_id,
+                    provider="discord",
+                    status="sent",
+                    attempted_at=T0,
+                    message_ref=f"dm-{subject}:1",
+                )
+            )
+    async with sessions.begin() as session:
+        assert await users.forget(session, "discord", "1001", T0) == "deleted"
+    async with sessions() as session:
+        refs = set(await session.scalars(select(AlertDelivery.message_ref)))
+    # Both deliveries still count, but only the other person's says where it went.
+    assert refs == {None, "dm-1002:1"}
+    assert await count(sessions, AlertDelivery) == 2
+
+
+async def test_a_banned_person_cannot_delete_their_way_out_of_the_ban(sessions) -> None:
+    user = await new_user(sessions, "1001")
+    async with sessions.begin() as session:
+        (await session.get_one(User, user.id)).banned_at = T0
+    async with sessions.begin() as session:
+        assert await users.forget(session, "discord", "1001", T0) == "banned"
+    assert await count(sessions, Identity) == 1
+
+
+async def test_forgetting_someone_unknown_stores_nothing(sessions) -> None:
+    async with sessions.begin() as session:
+        assert await users.forget(session, "discord", "1001", T0) == "unknown"
+    assert await count(sessions, User) == 0
 
 
 async def test_signing_in_again_after_deleting_starts_a_new_user(sessions) -> None:

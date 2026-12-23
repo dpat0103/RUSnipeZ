@@ -296,7 +296,7 @@ class DiscordNotifier:
         await thread.add_user(user)
         await thread.send(
             "Your DMs from this server are closed, so your alerts come here instead. "
-            "Only you and the bot can see this thread."
+            "Only you, the bot and the server's admins can see this thread."
         )
         return thread
 

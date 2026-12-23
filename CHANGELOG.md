@@ -7,6 +7,16 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+### Added
+
+- `/forgetme` deletes what RU SnipeZ stores about you, after a confirmation: your Discord ID,
+  your watches and where your alerts were sent. (#173)
+
+### Fixed
+
+- Private alert threads said only you and the bot can see them. Server admins can too, and the
+  message now says so. (#173)
+
 ## [3.12.0] - 2026-12-12
 
 ### Added

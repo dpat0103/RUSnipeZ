@@ -307,8 +307,8 @@ export function Engineering({ meta }: { meta: Meta }) {
         <ul>
           <li>
             <code>/snipe</code> (autocomplete by index, course code or title), <code>/check</code>,{" "}
-            <code>/remove</code>, <code>/clear</code>, <code>/lastopen</code>, <code>/course</code>,{" "}
-            <code>/status</code> and <code>/help</code>.
+            <code>/remove</code>, <code>/clear</code>, <code>/forgetme</code>, <code>/lastopen</code>,{" "}
+            <code>/course</code>, <code>/status</code> and <code>/help</code>.
           </li>
           <li>
             Limits live in one watch service: {rules.watchLimit} sections per person per term, no duplicates,
