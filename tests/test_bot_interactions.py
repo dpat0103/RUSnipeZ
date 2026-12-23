@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import discord
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from rusnipez.bot.alerts import (
     AlertButton,
@@ -18,7 +18,7 @@ from rusnipez.bot.alerts import (
     ProbeResult,
 )
 from rusnipez.bot.client import SnipeBot
-from rusnipez.bot.commands import ClearConfirm
+from rusnipez.bot.commands import ClearConfirm, ForgetConfirm
 from rusnipez.db.models import Identity
 from rusnipez.services.alerts import AlertJob, ClosedAlert, Delivery, Receipt
 from rusnipez.settings import Settings
@@ -136,6 +136,31 @@ async def test_clear_confirm_defers_then_edits(bot) -> None:
     interaction = FakeInteraction(bot)
     await view.confirm.callback(interaction)
     assert interaction.steps == ["defer", "edit_original"]
+
+
+async def test_forgetme_deletes_only_after_confirming_and_only_once(bot, sessions) -> None:
+    await new_user(sessions, str(OWNER))
+
+    async def stored() -> int:
+        async with sessions() as session:
+            return await session.scalar(select(func.count()).select_from(Identity))
+
+    prompt = FakeInteraction(bot)
+    await command(bot, "forgetme").callback(prompt)
+    assert prompt.steps == ["send_message"]
+    assert prompt.log[0][1]["ephemeral"] is True
+
+    cancelled = FakeInteraction(bot)
+    await ForgetConfirm(bot).cancel.callback(cancelled)
+    assert cancelled.steps == ["edit_message"]
+    assert await stored() == 1
+
+    for title in ("Your data is deleted.", "Nothing is stored about you."):
+        confirmed = FakeInteraction(bot)
+        await ForgetConfirm(bot).confirm.callback(confirmed)
+        assert confirmed.steps == ["defer", "edit_original"]
+        assert confirmed.log[1][1]["embed"].title == title
+        assert await stored() == 0
 
 
 async def test_alert_buttons_defer_then_edit(bot, monkeypatch) -> None:

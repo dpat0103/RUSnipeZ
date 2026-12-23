@@ -11,6 +11,8 @@ add features. Each version is also a GitHub release with the same notes.
 
 - Links to rusnipez.com show a preview card with a title, description and image when shared in
   Discord, iMessage or a group chat. (#157)
+- `/forgetme` deletes what RU SnipeZ stores about you, after a confirmation: your Discord ID,
+  your watches and where your alerts were sent. (#173)
 
 ### Fixed
 
@@ -21,6 +23,8 @@ add features. Each version is also a GitHub release with the same notes.
 - When Rutgers fails to serve a catalog, the service retries just that catalog after 1, 2 and 5
   minutes and then every 15, instead of waiting 6 hours. Until a catalog syncs, its new
   sections can't be watched. (#160)
+- Private alert threads said only you and the bot can see them. Server admins can too, and the
+  message now says so. (#173)
 
 ## [3.12.0] - 2026-12-12
 
