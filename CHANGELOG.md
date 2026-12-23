@@ -7,6 +7,11 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+### Added
+
+- Links to rusnipez.com show a preview card with a title, description and image when shared in
+  Discord, iMessage or a group chat. (#157)
+
 ## [3.12.0] - 2026-12-12
 
 ### Added
