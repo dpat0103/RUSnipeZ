@@ -7,6 +7,11 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- `robots.txt` and `sitemap.xml` are real files. Both used to return the website's HTML page,
+  so search engines had no sitemap to read. (#156)
+
 ## [3.12.0] - 2026-12-12
 
 ### Added
