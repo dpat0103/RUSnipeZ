@@ -18,6 +18,9 @@ add features. Each version is also a GitHub release with the same notes.
   so search engines had no sitemap to read. (#156)
 - The website no longer downloads a 1 MB logo to show it at 32 pixels. The header, the previews
   and the browser tab icon use a 4 kB copy. (#159)
+- When Rutgers fails to serve a catalog, the service retries just that catalog after 1, 2 and 5
+  minutes and then every 15, instead of waiting 6 hours. Until a catalog syncs, its new
+  sections can't be watched. (#160)
 
 ## [3.12.0] - 2026-12-12
 

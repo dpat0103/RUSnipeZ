@@ -21,28 +21,60 @@ from rusnipez.soc.term import Term
 
 log = logging.getLogger(__name__)
 
+# How long to wait before each retry of failed catalogs. The last wait repeats
+# until they succeed or the next full refresh is due.
+CATALOG_RETRY_SECONDS = (60, 120, 300, 900)
 
-async def refresh_catalogs(sessions: async_sessionmaker, terms: list[Term]) -> None:
+CatalogKey = tuple[Term, str]
+
+
+async def refresh_catalogs(
+    sessions: async_sessionmaker, terms: list[Term], only: list[CatalogKey] | None = None
+) -> list[CatalogKey]:
+    """Sync every catalog of `terms`, or just those in `only`. Returns the ones
+    Rutgers failed to serve."""
+    failed: list[CatalogKey] = []
     async with SocClient() as client:
         for term in terms:
-            for campus in CATALOGS:
+            campuses = [c for c in CATALOGS if only is None or (term, c) in only]
+            if not campuses:
+                continue
+            for campus in campuses:
                 try:
                     await sync_catalog(sessions, client, term, campus)
                 except SocError as error:
                     log.warning("catalog %s %s failed: %s", term.code, campus, error)
+                    failed.append((term, campus))
             # A jump here means Rutgers added a location or changed its catalog.
             async with sessions() as session:
                 unlisted = await count_unlisted_open(session, term.code)
             log.info("catalog %s: %d open sections are in no catalog", term.code, unlisted)
+    return failed
 
 
 async def catalog_loop(sessions: async_sessionmaker, terms: list[Term], hours: float) -> None:
+    """Refresh every catalog each `hours`, retrying failed ones sooner: until a
+    catalog syncs, its new sections can't be watched."""
     while True:
-        try:
-            await refresh_catalogs(sessions, terms)
-        except Exception:
-            log.exception("catalog refresh crashed")
-        await asyncio.sleep(hours * 3600)
+        remaining = hours * 3600
+        only: list[CatalogKey] | None = None
+        attempt = 0
+        while True:
+            try:
+                only = await refresh_catalogs(sessions, terms, only)
+            except Exception:
+                # Which catalogs were done is unknown, so retry the same ones.
+                log.exception("catalog refresh crashed")
+            else:
+                if not only:
+                    break
+            delay = CATALOG_RETRY_SECONDS[min(attempt, len(CATALOG_RETRY_SECONDS) - 1)]
+            if delay >= remaining:
+                break
+            attempt += 1
+            await asyncio.sleep(delay)
+            remaining -= delay
+        await asyncio.sleep(remaining)
 
 
 async def prune_loop(
