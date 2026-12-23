@@ -12,6 +12,7 @@ main() {
 
   echo "== Pull"
   before=$(git rev-parse --short HEAD)
+  caddy_before=$(git rev-parse HEAD:deploy/Caddyfile)
   git pull --ff-only
   echo "$before -> $(git rev-parse --short HEAD)"
 
@@ -24,6 +25,11 @@ main() {
 
   echo "== Start"
   $compose up -d
+  # Compose doesn't notice edits inside a mounted file, and git replaced the
+  # file the running container still has open.
+  if [ "$caddy_before" != "$(git rev-parse HEAD:deploy/Caddyfile)" ]; then
+    $compose up -d --force-recreate caddy
+  fi
   # Taken after the swap, so a last check by the old container doesn't count.
   started=$(date -u +%s)
 
@@ -33,7 +39,7 @@ main() {
   until fresh "$started"; do
     tries=$((tries + 1))
     if [ "$tries" -ge 36 ]; then
-      echo "No healthy API with a new Rutgers check after 3 minutes. Recent logs:" >&2
+      echo "The new version is running, but no healthy API with a new Rutgers check after 3 minutes (is Rutgers down?). Recent logs:" >&2
       $compose logs --tail 40 service >&2
       exit 1
     fi
@@ -41,7 +47,8 @@ main() {
   done
 
   docker image prune -f
-  echo "Running $($compose exec -T service python -c 'import rusnipez; print(rusnipez.__version__)')"
+  version=$($compose exec -T service python -c 'import rusnipez; print(rusnipez.__version__)')
+  echo "Running $version"
 }
 
 # True once the API is healthy and has checked Rutgers since the given time.
