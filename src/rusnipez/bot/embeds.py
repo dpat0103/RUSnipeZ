@@ -205,7 +205,9 @@ def forget_prompt_embed() -> discord.Embed:
         "sent. Alerts stop. This can't be undone.\n"
         "**Kept:** a blank entry with nothing that identifies you, and counts of alerts sent, "
         "so our totals stay right.\n"
-        "Messages already in your DMs stay there. Using a command again starts you fresh."
+        "**Not touched:** messages already in your DMs, which will no longer say when a seat "
+        "closes, and your private alert thread if you have one (ask an admin to delete it).\n"
+        "Using a command again starts you fresh."
     )
     return embed
 
