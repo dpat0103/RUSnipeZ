@@ -7,6 +7,12 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- When Rutgers fails to serve a catalog, the service retries just that catalog after 1, 2 and 5
+  minutes and then every 15, instead of waiting 6 hours. Until a catalog syncs, its new
+  sections can't be watched. (#160)
+
 ## [3.12.0] - 2026-12-12
 
 ### Added
