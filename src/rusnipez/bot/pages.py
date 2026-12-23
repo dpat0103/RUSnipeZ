@@ -16,6 +16,7 @@ from rusnipez.bot.embeds import COMMANDS, INFO, OPEN, SITE_URL
 
 Link = Callable[[str], str]
 
+# The 256 px copy; the website itself uses the smaller logo-small.png.
 LOGO_URL = f"{SITE_URL}/logo.png"
 # Screenshots for #how-to, served by the website from web/public/discord/.
 # A step shows its picture only once the file is listed here, so a missing

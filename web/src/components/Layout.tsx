@@ -25,7 +25,7 @@ export function Layout() {
         <header className="header">
           <div className="header-inner">
             <NavLink to={{ pathname: "/", search: termQuery }} className="brand">
-              <img src="/logo.png" alt="" width={32} height={32} />
+              <img src="/logo-small.png" alt="" width={32} height={32} />
               <span>RU SnipeZ</span>
             </NavLink>
             <nav className="nav" aria-label="Main">

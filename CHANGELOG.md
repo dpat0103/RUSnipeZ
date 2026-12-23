@@ -7,6 +7,11 @@ add features. Each version is also a GitHub release with the same notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- The website no longer downloads a 1 MB logo to show it at 32 pixels. The header, the previews
+  and the browser tab icon use a 4 kB copy. (#159)
+
 ## [3.12.0] - 2026-12-12
 
 ### Added
