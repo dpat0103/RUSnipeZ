@@ -52,7 +52,7 @@ export function HeroDevices({ events, now }: { events: SeatEvent[] | undefined; 
           </div>
           <div className="mock-page">
             <div className="mock-head">
-              <img src="/logo.png" alt="" width={14} height={14} />
+              <img src="/logo-small.png" alt="" width={14} height={14} />
               <b>Latest changes</b>
               <span className="mock-live">
                 <span className="live-dot" /> {example ? "Example" : "Recent"}
@@ -81,7 +81,7 @@ export function HeroDevices({ events, now }: { events: SeatEvent[] | undefined; 
           </div>
           <div className="notice" key={alert.index}>
             <div className="notice-top">
-              <img src="/logo.png" alt="" width={16} height={16} />
+              <img src="/logo-small.png" alt="" width={16} height={16} />
               <span>Discord</span>
               <span className="notice-when">now</span>
             </div>

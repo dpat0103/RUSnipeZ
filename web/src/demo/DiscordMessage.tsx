@@ -325,7 +325,7 @@ export function DiscordMessage({ message }: { message: Message }) {
         </div>
       )}
       <div className="dc-row">
-        <img className="dc-avatar" src="/logo.png" alt="" width={36} height={36} />
+        <img className="dc-avatar" src="/logo-small.png" alt="" width={36} height={36} />
         <div className="dc-content">
           <div className="dc-author">
             RU SnipeZ <span className="dc-app">APP</span>
