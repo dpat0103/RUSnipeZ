@@ -167,12 +167,22 @@ CI runs these in two jobs, `service` and `web`, and both must pass before a merg
 - **Merging deploys the website only.** Vercel publishes `web/` when `main` changes. The
   service and bot run on a separate server and update only through `deploy/release.sh`, which
   is a separate deployment and needs a specific request from the owner.
+- **Service before website.** The site has no fallback for a missing API
+  (`docs/live-metrics.md`). When a website change needs a new API route or field, merge the
+  service change first, and leave the website pull request open until the service is deployed.
+- **Squash merges:** this repository's GitHub defaults do not yet use the pull request
+  description or delete branches, so merge with
+  `gh pr merge <number> --squash --delete-branch --subject "<title> (#<number>)" --body-file <description>`.
+- **Not set up here yet (#175):** the shared labels and the ADR template. Until then, use the
+  existing labels.
+- **Never point the tests at production.** The fixtures reset the database schema.
 - **Never ask for a NetID or register for anyone.** Alerts link to WebReg, and students sign
   in there themselves.
-- **Never commit secrets or server details.** The Discord token and other settings live in
-  `.env`; `.env.example` lists the names.
+- **Never commit secrets.** The Discord token and other settings live in `.env`. The names are
+  in `.env.example`, `src/rusnipez/settings.py` and `compose.prod.yaml`.
 - `legacy/v1/` is the archived original bot, kept for reference. Do not change it.
 
 ## Open decisions
 
-None recorded.
+- Which alert channel outside Discord comes first (#174). Do not start work that depends on it
+  until the owner decides.
