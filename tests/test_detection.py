@@ -140,6 +140,23 @@ def test_default_window_still_applies_a_lasting_mass_change() -> None:
     assert g.should_apply(11957, changes(closed=3650), at(window), OTHER)
 
 
+def test_default_minimum_holds_the_stale_lists_of_a_small_term() -> None:
+    """Replays Winter 2027 from 16 Dec 2026, 6:04 AM ET (#187): 144 sections were
+    open and a stale list missed 46 of them for a minute, many times a day. The
+    old minimum of 50 applied it, faking 46 closings and then 46 openings."""
+    g = default_guard()
+    for minutes in (0, 45, 60):
+        assert not g.should_apply(144, changes(closed=46), at(minutes * 60), STALE)
+        assert not g.should_apply(144, changes(closed=46), at(minutes * 60 + 30), STALE)
+        assert g.should_apply(144, changes(), at(minutes * 60 + 60), GOOD)
+
+
+def test_default_minimum_never_delays_ordinary_checks() -> None:
+    # The largest real changes seen in one check: 7 in Winter, 22 in Spring.
+    assert default_guard().should_apply(144, changes(opened=4, closed=3), at(0), GOOD)
+    assert default_guard().should_apply(11957, changes(opened=22), at(0), GOOD)
+
+
 class Recorder:
     """Feeds a guard and keeps what the poller would store for each poll."""
 

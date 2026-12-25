@@ -46,7 +46,7 @@ async def test_meta_lists_active_terms_in_priority_order(api, sessions) -> None:
     assert body["pollSeconds"] == 30
     assert body["rules"] == {
         "changeGuardSeconds": 600,
-        "changeGuardMinimum": 50,
+        "changeGuardMinimum": 10,
         "changeGuardRatio": 0.02,
         "watchLimit": 15,
         "minAccountAgeDays": 7,

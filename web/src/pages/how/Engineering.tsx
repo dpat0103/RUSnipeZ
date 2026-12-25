@@ -257,6 +257,15 @@ export function Engineering({ meta }: { meta: Meta }) {
               middle of a stale list picks up where the guard left off.
             </div>
           </li>
+          <li data-tone="bad">
+            <time dateTime="2026-12-16">16 to 24 Dec</time>
+            <div>
+              <strong>A small term slipped under.</strong> Winter had so few open sections left that its
+              stale lists were missing only 39 to 47, under the 50 it took to hold a check. About 40 a day
+              were recorded, faking some 1,700 openings a day. Nobody was watching a Winter section, so no
+              false alerts went out. The minimum is now {rules.changeGuardMinimum}.
+            </div>
+          </li>
         </ol>
         <ChangeGuardDiagram config={meta} />
         <details className="code-details">

@@ -58,8 +58,13 @@ class Settings(BaseSettings):
     # usually for 30-60 s, but on 2026-12-05 for about 3 minutes, which outlasted
     # the old 120 s window and faked 3,650 closings and reopenings. Ten minutes
     # leaves a wide margin; no genuine mass change has been seen to need less.
+    #
+    # The minimum decides for terms with few open sections, where 2% is less than
+    # the changes of an ordinary check. It was 50 until Winter 2027 shrank so far
+    # that its stale lists missed only 39-47 sections and were believed (#187).
+    # Its real checks never changed more than 7.
     change_guard_ratio: float = 0.02
-    change_guard_minimum: int = 50
+    change_guard_minimum: int = 10
     change_guard_confirm_seconds: float = 600.0
 
     # Per user per term. Generous for a full course load, small enough that

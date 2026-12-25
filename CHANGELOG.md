@@ -16,6 +16,10 @@ add features. Each version is also a GitHub release with the same notes.
 
 ### Fixed
 
+- Winter 2027 recorded about 1,700 false openings a day from 16 December. With few sections
+  left open, Rutgers' stale lists changed fewer than the 50 sections it took for the outage
+  guard to hold a check. The minimum is now 10, so small terms are protected too. No false
+  alerts were sent. (#187)
 - `robots.txt` and `sitemap.xml` are real files. Both used to return the website's HTML page,
   so search engines had no sitemap to read. (#156)
 - The website no longer downloads a 1 MB logo to show it at 32 pixels. The header, the previews
