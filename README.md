@@ -100,7 +100,7 @@ legacy/v1/    the original Discord bot, for reference
 
 ## Run it locally
 
-Requires Docker, Python 3.12 and Node 22 or newer.
+Requires Docker, Python 3.12 and Node 24, or 22.12 and later 22.x.
 
 ```bash
 docker compose up -d db
