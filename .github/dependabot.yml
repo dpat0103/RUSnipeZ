@@ -17,6 +17,11 @@ updates:
     groups:
       web-minor-and-patch:
         update-types: [minor, patch]
+      # Groups cover routine updates only unless told otherwise, so without this each
+      # security fix opens its own PR.
+      web-security:
+        applies-to: security-updates
+        update-types: [minor, patch]
 
   - package-ecosystem: github-actions
     directory: /
