@@ -138,17 +138,41 @@ A screenshot belongs in an issue or pull request when it shows the reader someth
 
 ## This project
 
-<!-- What it is, in two or three plain-language sentences, and who it is for. -->
+RU SnipeZ tells Rutgers students when a seat opens in a full course section. A Discord bot
+sends the alerts, and [rusnipez.com](https://rusnipez.com) shows the same feed to everyone.
+`README.md` explains how it works, and `docs/v3-plan.md` records the background and decisions.
 
 ## Stack and commands
 
-<!-- Languages and frameworks, and the exact commands to install, lint, test and run. -->
+The service is Python 3.12 (FastAPI, discord.py, SQLAlchemy, PostgreSQL 17). The website in
+`web/` is React 19 and TypeScript, built with Vite. Setup is under "Run it locally" in
+`README.md`. On macOS and Linux, use `.venv/bin/` instead of `.venv/Scripts/`.
+
+```bash
+docker compose up -d db                        # the tests need PostgreSQL
+.venv/Scripts/ruff check src tests
+.venv/Scripts/ruff format --check src tests
+.venv/Scripts/pytest -q
+npm --prefix web run lint
+npm --prefix web run typecheck
+npm --prefix web test
+npm --prefix web run build
+```
+
+CI runs these in two jobs, `service` and `web`, and both must pass before a merge. The
+`service` job also checks that migrations match the models and that the Docker image builds.
 
 ## Project rules
 
-<!-- Rules that apply only to this repository: data handling, architecture constraints,
-     anything that overrides the shared standards above (say so explicitly). -->
+- **Merging deploys the website only.** Vercel publishes `web/` when `main` changes. The
+  service and bot run on a separate server and update only through `deploy/release.sh`, which
+  is a separate deployment and needs a specific request from the owner.
+- **Never ask for a NetID or register for anyone.** Alerts link to WebReg, and students sign
+  in there themselves.
+- **Never commit secrets or server details.** The Discord token and other settings live in
+  `.env`; `.env.example` lists the names.
+- `legacy/v1/` is the archived original bot, kept for reference. Do not change it.
 
 ## Open decisions
 
-<!-- Decisions the owner has not made yet. Assistants must ask before depending on them. -->
+None recorded.
