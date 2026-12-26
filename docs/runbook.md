@@ -4,9 +4,10 @@ How to run RU SnipeZ. The website deploys from `main` through Vercel. The servic
 on one small Google Cloud VM and change only when you release them.
 
 In the commands, `<server>` is the VM's address. On the server the code is in `/opt/rusnipez`,
-secrets are in `/opt/rusnipez/.env`, and `$compose` means:
+secrets are in `/opt/rusnipez/.env`. Before running any `$compose` command:
 
 ```bash
+cd /opt/rusnipez
 compose="docker compose -f compose.yaml -f compose.prod.yaml"
 ```
 
@@ -43,11 +44,12 @@ is Summer 2027.
 
 1. Edit `RUSNIPEZ_ACTIVE_TERMS` in `/opt/rusnipez/.env`. The first term is the website's
    default.
-2. Run `$compose up -d` from `/opt/rusnipez`.
+2. Run `$compose up -d`.
 3. Check `status.sh` and the term picker on the website.
 
-Add a term once Rutgers publishes its catalog. **Removing a term deletes its watches within
-about an hour**, so retire one only after its add/drop period has ended.
+Add a term once Rutgers publishes its catalog. **Removing a term deletes its watches as soon
+as the service restarts**, and only a backup can bring them back. Run `deploy/backup.sh` first,
+and retire a term only after its add/drop period has ended.
 
 ## Recover after the kill switch or an IP change
 
@@ -56,12 +58,16 @@ disk and loses its public IP.
 
 1. Find the cause of the cost in the Google Cloud billing report before restarting. The most
    likely one is outbound traffic.
-2. Start the `rusnipez` VM in the Google Cloud console and note the new IP.
-3. On the server, set `RUSNIPEZ_HOST` in `.env` to the new host name (`a-b-c-d.sslip.io` for
+2. While the month's cost is still at or above the limit, the guard stops the VM again at its
+   next budget notification, several times a day. Either wait for the next billing month, or
+   first raise `STOP_AT` on the `budget-guard` function, accepting the extra cost, and set it
+   back afterwards.
+3. Start the `rusnipez` VM in the Google Cloud console and note the new IP.
+4. On the server, set `RUSNIPEZ_HOST` in `.env` to the new host name (`a-b-c-d.sslip.io` for
    IP `a.b.c.d`), then run `$compose up -d --force-recreate caddy`.
-4. Change the `/api/*` rewrite in `vercel.json` to the same host and merge it through a pull
+5. Change the `/api/*` rewrite in `vercel.json` to the same host and merge it through a pull
    request.
-5. Check <https://rusnipez.com/api/health>.
+6. Check <https://rusnipez.com/api/health>.
 
 ## Rotate the Discord token
 
@@ -76,12 +82,25 @@ disk and loses its public IP.
 Backups run nightly to `/var/backups/rusnipez` (14 days) and to Cloud Storage; see
 [the backup notes](../deploy/gcp/backups/README.md) for what is kept and where.
 
-A restore replaces the database, so everything recorded since the dump is lost.
+A restore replaces the database, so everything recorded since the dump is lost. Stop the
+service and save the current database first:
 
 ```bash
-cd /opt/rusnipez
 $compose stop service
-$compose exec -T db pg_restore -U rusnipez -d rusnipez --clean --if-exists < /var/backups/rusnipez/<dump>
+$compose exec -T db pg_dump -U rusnipez --format=custom rusnipez > /var/backups/rusnipez/pre-restore.dump
+```
+
+Then restore. `--single-transaction` changes nothing if any step fails:
+
+```bash
+$compose exec -T db pg_restore -U rusnipez -d rusnipez --clean --if-exists --single-transaction < /var/backups/rusnipez/<dump>
+```
+
+If it failed, stop here and read the error. If it succeeded, drop the alerts that were waiting
+when the dump was taken, so nobody is told about a seat that has since gone, then start:
+
+```bash
+$compose exec -T db psql -U rusnipez -d rusnipez -c "UPDATE alerts SET status = 'failed', error = 'restored from backup' WHERE status = 'pending'"
 $compose up -d
 ```
 
