@@ -163,7 +163,10 @@ async def run_bot(sessions: async_sessionmaker, settings: Settings) -> None:
 
     async def dispatch() -> None:
         await bot.wait_until_ready()
-        await Dispatcher(sessions, [bot.notifier]).run(settings.database_url)
+        dispatcher = Dispatcher(
+            sessions, [bot.notifier], precise_window=settings.precise_window_seconds
+        )
+        await dispatcher.run(settings.database_url)
 
     async def live_channels() -> None:
         await bot.wait_until_ready()

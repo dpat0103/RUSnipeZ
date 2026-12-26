@@ -9,6 +9,8 @@ add features. Each version is also a GitHub release with the same notes.
 
 ### Added
 
+- Alerts say how long seats in that section usually last, when there are at least three
+  timed closures from the past 30 days. (#171)
 - Links to rusnipez.com show a preview card with a title, description and image when shared in
   Discord, iMessage or a group chat. (#157)
 - `/forgetme` deletes what RU SnipeZ stores about you, after a confirmation: your Discord ID,

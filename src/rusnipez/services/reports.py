@@ -103,15 +103,52 @@ async def history_summary(session: AsyncSession, term: str, now: datetime) -> di
     }
 
 
-async def section_history(
-    session: AsyncSession, term: str, index: str, now: datetime, *, precise_window: float
-) -> dict:
+def _timed_closure(precise_window: float) -> str:
+    """An opening whose start and end were both seen closely enough to time."""
     window = _window(precise_window)
-    precise = (
+    return (
         f"{OBSERVED} AND opened_at - open_detected_after <= {window} "
         f"AND closed_at IS NOT NULL AND close_detected_after IS NOT NULL "
         f"AND closed_at - close_detected_after <= {window}"
     )
+
+
+async def usual_open_seconds(
+    session: AsyncSession,
+    sections: list[tuple[str, str]],
+    now: datetime,
+    *,
+    precise_window: float,
+) -> dict[tuple[str, str], int]:
+    """The /lastopen median for several ``(term, index)`` at once. Sections with
+    fewer than three timed closures are left out: too few to say "usually"."""
+    rows = await session.execute(
+        text(f"""
+            SELECT term, index,
+                   percentile_cont(0.5) WITHIN GROUP (
+                       ORDER BY extract(epoch FROM closed_at - opened_at)
+                   ) AS median
+              FROM openings
+             WHERE (term, index) IN (
+                       SELECT * FROM unnest(CAST(:terms AS text[]), CAST(:indexes AS text[]))
+                   )
+               AND {_timed_closure(precise_window)} AND opened_at >= :month_ago
+             GROUP BY term, index
+            HAVING count(*) >= 3
+        """),
+        {
+            "terms": [term for term, _ in sections],
+            "indexes": [index for _, index in sections],
+            "month_ago": now - timedelta(days=30),
+        },
+    )
+    return {(row.term, row.index): round(row.median) for row in rows}
+
+
+async def section_history(
+    session: AsyncSession, term: str, index: str, now: datetime, *, precise_window: float
+) -> dict:
+    window = _window(precise_window)
     params = {
         "term": term,
         "index": index,
@@ -134,7 +171,7 @@ async def section_history(
                            AS openings_30d,
                        percentile_cont(0.5) WITHIN GROUP (
                            ORDER BY extract(epoch FROM closed_at - opened_at)
-                       ) FILTER (WHERE {precise} AND opened_at >= :month_ago)
+                       ) FILTER (WHERE {_timed_closure(precise_window)} AND opened_at >= :month_ago)
                            AS median_open_seconds
                   FROM openings
                  WHERE term = :term AND index = :index

@@ -241,6 +241,8 @@ def alert_embed(job) -> discord.Embed:
         instructors=job.instructors,
         spn=job.spn,
     )
+    if job.usual_open_seconds is not None:
+        embed.description = f"Seats here usually last about {duration(job.usual_open_seconds)}."
     embed.set_footer(text=term_name(job.term))
     return embed
 
