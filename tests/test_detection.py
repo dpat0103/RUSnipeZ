@@ -157,6 +157,28 @@ def test_default_minimum_never_delays_ordinary_checks() -> None:
     assert default_guard().should_apply(11957, changes(opened=22), at(0), GOOD)
 
 
+def test_a_real_change_marked_stale_by_a_lagging_server_is_applied_in_the_end() -> None:
+    """#189: a small term gains 12 sections, one server that is behind answers
+    with the old list during the hold, and the new list then never changes."""
+    g = default_guard()
+    assert not g.should_apply(144, changes(opened=12), at(0), OTHER)
+    assert g.should_apply(144, changes(), at(30), GOOD)  # the lagging server
+    for seconds in range(60, 3660, 30):
+        assert not g.should_apply(144, changes(opened=12), at(seconds), OTHER)
+    assert g.should_apply(144, changes(opened=12), at(3660), OTHER)
+    assert not g.is_known_stale(OTHER)
+
+
+def test_a_stale_snapshot_must_be_served_without_a_break_to_be_trusted() -> None:
+    g = guard()
+    assert not g.should_apply(1000, changes(closed=500), at(0), STALE)
+    assert g.should_apply(1000, changes(), at(30), GOOD)
+    assert not g.should_apply(1000, changes(closed=500), at(60), STALE)
+    assert g.should_apply(1000, changes(), at(1800), GOOD)  # the run is broken here
+    assert not g.should_apply(1000, changes(closed=500), at(3700), STALE)
+    assert g.is_known_stale(STALE)
+
+
 class Recorder:
     """Feeds a guard and keeps what the poller would store for each poll."""
 
@@ -230,3 +252,17 @@ def test_a_restart_replays_known_stale_holds_without_restarting_the_timer() -> N
     g = restarted(before.history)
     assert g.held_since is None
     assert g.is_known_stale(STALE)
+
+
+def test_a_restart_keeps_the_time_a_stale_snapshot_has_been_back() -> None:
+    before = Recorder(guard())
+    before.poll(1000, changes(closed=500), 0, OTHER)
+    before.poll(1000, changes(), 30, GOOD)
+    before.poll(1000, changes(closed=500), 60, OTHER)
+
+    g = restarted(before.history)
+    assert g.should_apply(1000, changes(closed=500), at(3660), OTHER)
+
+    # Once applied it stays trusted through another restart.
+    before.poll(1000, changes(closed=500), 3660, OTHER)
+    assert not restarted(before.history).is_known_stale(OTHER)

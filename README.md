@@ -56,7 +56,7 @@ service; the original is archived in [`legacy/v1/`](legacy/v1/).
   sometimes serves a frozen, out-of-date list: on 21 Oct 2026 it dropped 4,308 sections and
   added 19 stale ones, twice, 15 minutes apart. Any check that changes many sections at once is
   held until it lasts ten minutes; if the list recovers first, nothing is recorded and that
-  exact snapshot is remembered and never applied.
+  exact snapshot is remembered and refused unless it is later served for a full hour.
 - **Honest history.** Each opening is stored with the window it happened in (previous check to
   this check), so times are accurate to about 30 seconds and the API marks anything less
   certain. Sections already open when tracking began never count as openings.
