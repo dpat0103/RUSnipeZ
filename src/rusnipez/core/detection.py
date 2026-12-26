@@ -45,11 +45,18 @@ class ChangeGuard:
     A poll whose changes reach the threshold is applied only once it has been
     seen for ``confirm_after``; if upstream recovers first, nothing is recorded
     and the held snapshot's fingerprint is remembered, so that exact snapshot
-    is never applied however long it is served later. Ordinary polls (a
-    handful of changes) are never delayed.
+    is refused when it comes back. Ordinary polls (a handful of changes) are
+    never delayed.
+
+    A remembered snapshot is still applied once it has been served without a
+    break for ``STALE_EXPIRES_AFTER``. One lagging server during a real change
+    marks the new list as stale, and a quiet term's list may not change again
+    for hours. The hour is measured between sightings, so time with no
+    successful check counts towards it.
     """
 
     MAX_REMEMBERED = 32
+    STALE_EXPIRES_AFTER = timedelta(hours=1)
 
     def __init__(self, *, ratio: float, minimum: int, confirm_after: timedelta) -> None:
         if not 0 < ratio < 1:
@@ -60,6 +67,8 @@ class ChangeGuard:
         self.held_since: datetime | None = None
         self._held: set[str] = set()
         self._stale: dict[str, None] = {}  # insertion-ordered set
+        # The remembered snapshot being served now, and since when.
+        self._returned: tuple[str, datetime] | None = None
 
     def is_mass_change(self, previous_count: int, changes: Changes) -> bool:
         return changes.size >= max(self.minimum, self.ratio * previous_count)
@@ -77,9 +86,15 @@ class ChangeGuard:
         # With no stored state the first poll is a baseline, which never alerts.
         if previous_count == 0 or not self.is_mass_change(previous_count, changes):
             self._recovered()
+            self._returned = None
             return True
         if snapshot in self._stale:
-            return False
+            if not self._has_outlasted_doubt(snapshot, observed_at):
+                return False
+            self._recovered()
+            self._trust(snapshot)
+            return True
+        self._returned = None
         first = self.held_since is None
         self._hold(snapshot, observed_at)
         if not first and observed_at - self.held_since >= self.confirm_after:
@@ -98,12 +113,27 @@ class ChangeGuard:
         """
         for status, snapshot, observed_at in history:
             if status == "held":
-                if snapshot not in self._stale:
+                if snapshot in self._stale:
+                    self._has_outlasted_doubt(snapshot, observed_at)
+                else:
+                    self._returned = None
                     self._hold(snapshot, observed_at)
-            elif snapshot in self._held:
+                continue
+            if snapshot in self._held:
                 self._confirmed()
             else:
                 self._recovered()
+            self._trust(snapshot)
+
+    def _has_outlasted_doubt(self, snapshot: str, observed_at: datetime) -> bool:
+        if self._returned is None or self._returned[0] != snapshot:
+            self._returned = (snapshot, observed_at)
+        return observed_at - self._returned[1] >= self.STALE_EXPIRES_AFTER
+
+    def _trust(self, snapshot: str) -> None:
+        """Forget that an applied snapshot was ever doubted."""
+        self._stale.pop(snapshot, None)
+        self._returned = None
 
     def _hold(self, snapshot: str, observed_at: datetime) -> None:
         self._held.add(snapshot)
