@@ -237,14 +237,7 @@ class Dispatcher:
                 )
                 for user_id, provider, subject in found:
                     identities.setdefault(user_id, []).append((provider, subject))
-            usual: dict[tuple[str, str], int] = {}
-            if claimed and self.precise_window is not None:
-                usual = await usual_open_seconds(
-                    session,
-                    list({(row.term, row.index) for row in claimed}),
-                    now,
-                    precise_window=self.precise_window,
-                )
+        usual = await self._usual_open_seconds({(row.term, row.index) for row in claimed}, now)
         return [
             AlertJob(
                 *row[:12],
@@ -253,6 +246,22 @@ class Dispatcher:
             )
             for row in claimed
         ]
+
+    async def _usual_open_seconds(
+        self, sections: set[tuple[str, str]], now: datetime
+    ) -> dict[tuple[str, str], int]:
+        if not sections or self.precise_window is None:
+            return {}
+        # Outside the claim's transaction, and never fatal: the line is extra,
+        # the alert is not.
+        try:
+            async with self.sessions() as session:
+                return await usual_open_seconds(
+                    session, list(sections), now, precise_window=self.precise_window
+                )
+        except Exception:
+            log.exception("could not work out how long seats usually last")
+            return {}
 
     async def deliver(self, job: AlertJob) -> None:
         targets = [(p, s) for p, s in job.identities if p in self.notifiers]

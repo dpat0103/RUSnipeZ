@@ -375,3 +375,18 @@ async def test_an_alert_says_how_long_seats_usually_last(sessions, closures, usu
     notifier = FakeNotifier()
     await Dispatcher(sessions, [notifier], clock=clock, precise_window=75).run_once()
     assert notifier.sent[0][0].usual_open_seconds == usual
+
+
+async def test_an_alert_still_goes_out_if_the_estimate_fails(sessions, monkeypatch) -> None:
+    async def broken(*args, **kwargs):
+        raise RuntimeError("query failed")
+
+    monkeypatch.setattr("rusnipez.services.alerts.usual_open_seconds", broken)
+    await seed_sections(sessions, "10001")
+    user = await new_user(sessions, "1001")
+    await add(sessions, user, "10001")
+    clock = Clock()
+    await open_after_baseline(sessions, clock, "10001")
+    notifier = FakeNotifier()
+    assert await Dispatcher(sessions, [notifier], clock=clock, precise_window=75).run_once() == 1
+    assert notifier.sent[0][0].usual_open_seconds is None
