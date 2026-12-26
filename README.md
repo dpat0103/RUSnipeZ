@@ -15,6 +15,7 @@
 > **Live.** Join the [Discord server](https://discord.gg/7cuCT2jJR6) to get alerts, or browse
 > the live feed and seat history at [rusnipez.com](https://rusnipez.com).
 > Background and decisions are in the [v3 plan](docs/v3-plan.md).
+> Deploying and fixing it: the [operations runbook](docs/runbook.md).
 
 ## The problem
 
