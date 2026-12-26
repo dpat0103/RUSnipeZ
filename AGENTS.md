@@ -170,16 +170,12 @@ CI runs these in two jobs, `service` and `web`, and both must pass before a merg
 - **Service before website.** The site has no fallback for a missing API
   (`docs/live-metrics.md`). When a website change needs a new API route or field, merge the
   service change first, and leave the website pull request open until the service is deployed.
-- **Not set up here yet (#175):** the shared labels and the ADR template. Until then, use the
-  existing labels.
+- **Not set up here yet (#175):** the shared labels. Until then, use the existing labels.
+- **Discord only.** No other alert channel and no website accounts
+  (`docs/adr/0001-discord-is-the-only-alert-channel.md`).
 - **Never point the tests at production.** The fixtures reset the database schema.
 - **Never ask for a NetID or register for anyone.** Alerts link to WebReg, and students sign
   in there themselves.
 - **Never commit secrets.** The Discord token and other settings live in `.env`. The names are
   in `.env.example`, `src/rusnipez/settings.py` and `compose.prod.yaml`.
 - `legacy/v1/` is the archived original bot, kept for reference. Do not change it.
-
-## Open decisions
-
-- Which alert channel outside Discord comes first (#174). Do not start work that depends on it
-  until the owner decides.

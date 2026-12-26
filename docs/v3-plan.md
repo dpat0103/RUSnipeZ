@@ -155,9 +155,8 @@ the new build, announce in the Discord server, archive the `history-data` branch
 
 - An **Insights** page built on the openings history and anonymous watch counts: the most
   contested sections, how often a section opens during add/drop, the best hours to be ready.
-- Alerts for students without Discord: sign in on the website with a Rutgers email (a one-time
-  code and link, no passwords) and web push to an installed home-screen app. It needs a domain
-  for email authentication (SPF, DKIM, DMARC), bought before any push subscriptions exist.
+- Alerts for students without Discord were planned here and dropped on 25 Dec 2026
+  ([ADR 0001](adr/0001-discord-is-the-only-alert-channel.md)).
 - Watching a whole course or core requirement, and a paid tier (never charging for faster
   alerts).
 
