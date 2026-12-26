@@ -18,6 +18,9 @@ add features. Each version is also a GitHub release with the same notes.
 
 ### Fixed
 
+- A real change could be refused for hours, with no alerts, if one Rutgers server that was
+  behind answered during the outage guard's wait. A list that keeps being served for an hour is
+  now accepted. (#189)
 - Winter 2027 recorded about 1,700 false openings a day from 16 December. With few sections
   left open, Rutgers' stale lists changed fewer than the 50 sections it took for the outage
   guard to hold a check. The minimum is now 10, so small terms are protected too. No false
