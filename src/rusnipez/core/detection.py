@@ -51,7 +51,8 @@ class ChangeGuard:
     A remembered snapshot is still applied once it has been served without a
     break for ``STALE_EXPIRES_AFTER``. One lagging server during a real change
     marks the new list as stale, and a quiet term's list may not change again
-    for hours.
+    for hours. The hour is measured between sightings, so time with no
+    successful check counts towards it.
     """
 
     MAX_REMEMBERED = 32
