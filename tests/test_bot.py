@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -277,6 +278,9 @@ def test_alert_embed_and_buttons() -> None:
     fields = {field.name: field.value for field in embed.fields}
     assert fields["Instructor"] == "Doe, Jane"
     assert "Heads up" in fields
+    assert embed.description is None
+    timed = embeds.alert_embed(replace(job, usual_open_seconds=190))
+    assert timed.description == "Seats here usually last about 3 min."
     view = alert_view(job)
     register, *actions = view.children
     assert "indexList=10001" in register.url and "semesterSelection=12027" in register.url

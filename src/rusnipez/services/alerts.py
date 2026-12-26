@@ -29,6 +29,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from rusnipez.db.models import Alert, AlertDelivery, Identity
+from rusnipez.services.reports import usual_open_seconds
 
 log = logging.getLogger(__name__)
 
@@ -116,6 +117,8 @@ class AlertJob:
     spn: bool
     # (provider, subject) for every way to reach the user.
     identities: tuple[tuple[str, str], ...]
+    # How long seats here usually stay open; None with too little history.
+    usual_open_seconds: int | None = None
 
 
 class Delivery(Enum):
@@ -167,6 +170,7 @@ class Dispatcher:
         lease: timedelta = timedelta(minutes=2),
         max_attempts: int = 6,
         clock: Callable[[], datetime] = utcnow,
+        precise_window: float | None = None,
     ) -> None:
         self.sessions = sessions
         self.notifiers = {notifier.provider: notifier for notifier in notifiers}
@@ -174,6 +178,7 @@ class Dispatcher:
         self.lease = lease
         self.max_attempts = max_attempts
         self.clock = clock
+        self.precise_window = precise_window
         self._limit = asyncio.Semaphore(concurrency)
         self._wake = asyncio.Event()
 
@@ -232,10 +237,31 @@ class Dispatcher:
                 )
                 for user_id, provider, subject in found:
                     identities.setdefault(user_id, []).append((provider, subject))
+        usual = await self._usual_open_seconds({(row.term, row.index) for row in claimed}, now)
         return [
-            AlertJob(*row[:12], identities=tuple(identities.get(row.user_id, ())))
+            AlertJob(
+                *row[:12],
+                identities=tuple(identities.get(row.user_id, ())),
+                usual_open_seconds=usual.get((row.term, row.index)),
+            )
             for row in claimed
         ]
+
+    async def _usual_open_seconds(
+        self, sections: set[tuple[str, str]], now: datetime
+    ) -> dict[tuple[str, str], int]:
+        if not sections or self.precise_window is None:
+            return {}
+        # Outside the claim's transaction, and never fatal: the line is extra,
+        # the alert is not.
+        try:
+            async with self.sessions() as session:
+                return await usual_open_seconds(
+                    session, list(sections), now, precise_window=self.precise_window
+                )
+        except Exception:
+            log.exception("could not work out how long seats usually last")
+            return {}
 
     async def deliver(self, job: AlertJob) -> None:
         targets = [(p, s) for p, s in job.identities if p in self.notifiers]

@@ -4,9 +4,10 @@ import asyncio
 import contextlib
 from datetime import timedelta
 
+import pytest
 from sqlalchemy import delete, select, text
 
-from rusnipez.db.models import Alert, AlertDelivery, Identity, User
+from rusnipez.db.models import Alert, AlertDelivery, Identity, Opening, User
 from rusnipez.services import watches
 from rusnipez.services.alerts import (
     AlertJob,
@@ -348,3 +349,44 @@ async def test_sent_alerts_are_listed_once_their_seat_closes(sessions) -> None:
         await mark_closed_shown(session, [found.delivery_id], clock.now)
     async with sessions() as session:
         assert await closed_alerts(session) == []
+
+
+@pytest.mark.parametrize(("closures", "usual"), [(2, None), (3, 180)])
+async def test_an_alert_says_how_long_seats_usually_last(sessions, closures, usual) -> None:
+    await seed_sections(sessions, "10001")
+    user = await new_user(sessions, "1001")
+    await add(sessions, user, "10001")
+    clock = Clock()
+    async with sessions.begin() as session:
+        for day in range(1, closures + 1):
+            opened = T0 - timedelta(days=day)
+            closed = opened + timedelta(seconds=180)
+            session.add(
+                Opening(
+                    term=SPRING.code,
+                    index="10001",
+                    opened_at=opened,
+                    open_detected_after=opened - timedelta(seconds=30),
+                    closed_at=closed,
+                    close_detected_after=closed - timedelta(seconds=30),
+                )
+            )
+    await open_after_baseline(sessions, clock, "10001")
+    notifier = FakeNotifier()
+    await Dispatcher(sessions, [notifier], clock=clock, precise_window=75).run_once()
+    assert notifier.sent[0][0].usual_open_seconds == usual
+
+
+async def test_an_alert_still_goes_out_if_the_estimate_fails(sessions, monkeypatch) -> None:
+    async def broken(*args, **kwargs):
+        raise RuntimeError("query failed")
+
+    monkeypatch.setattr("rusnipez.services.alerts.usual_open_seconds", broken)
+    await seed_sections(sessions, "10001")
+    user = await new_user(sessions, "1001")
+    await add(sessions, user, "10001")
+    clock = Clock()
+    await open_after_baseline(sessions, clock, "10001")
+    notifier = FakeNotifier()
+    assert await Dispatcher(sessions, [notifier], clock=clock, precise_window=75).run_once() == 1
+    assert notifier.sent[0][0].usual_open_seconds is None
