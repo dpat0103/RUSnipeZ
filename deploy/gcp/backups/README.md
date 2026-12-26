@@ -106,7 +106,7 @@ On the server, stop the service so nothing writes during the restore, then:
 cd /opt/rusnipez
 C="docker compose -f compose.yaml -f compose.prod.yaml"
 $C stop service
-$C exec -T db pg_restore -U rusnipez -d rusnipez --clean --if-exists < /var/backups/rusnipez/rusnipez-YYYYMMDDTHHMMSSZ.dump
+$C exec -T db pg_restore -U rusnipez -d rusnipez --clean --if-exists --single-transaction < /var/backups/rusnipez/rusnipez-YYYYMMDDTHHMMSSZ.dump
 $C up -d service
 ```
 
