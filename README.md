@@ -76,6 +76,11 @@ permission number, which the alert will mention.
 The short version, from a full class to a message on your phone:
 
 ```mermaid
+---
+config:
+  flowchart:
+    wrappingWidth: 460
+---
 flowchart TD
     A["<b>1. You ask</b><br/>Tell the Discord bot which section you want"]
     B["<b>2. It watches</b><br/>Every 30 seconds it asks Rutgers which sections are open"]
