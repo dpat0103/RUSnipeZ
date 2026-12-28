@@ -3,6 +3,9 @@
 Live since 22 Oct 2026. Work lands on `main` through short-lived branches and pull requests.
 Budget: $0 now, a paid VPS later.
 
+This is the original plan, kept as a record. For how the system works today, see
+[Architecture](architecture.md) and the [changelog](../CHANGELOG.md).
+
 ## Product
 
 - **Discord is the product.** Students use the bot in one community server. It is free.
@@ -39,7 +42,7 @@ React Router 7, ESLint 9) for API stability.
 - Openings: one row per opening, with `open_detected_after` and `close_detected_after` bounding
   when each change happened. The open set is the rows with no `closed_at`, so restarts resume.
 - Change guard, built from a real failure (see Findings): mass changes are held until they last
-  two minutes, and reverted snapshots are fingerprinted and never applied.
+  ten minutes (two, at first), and reverted snapshots are fingerprinted and refused.
 
 ### 2. Read API and website — done
 
@@ -144,7 +147,8 @@ the new build, announce in the Discord server, archive the `history-data` branch
 - **Rutgers serves stale snapshots.** On 21 Oct 2026, one backend twice served the same frozen
   list for about a minute, 15 minutes apart: 4,308 sections missing and 19 long-closed ones
   present (Winter: 77 missing). A guard confirming on two consecutive checks would have accepted
-  it. This is why the guard waits two minutes and fingerprints reverted snapshots.
+  it. This is why the guard waits and fingerprints reverted snapshots. A later stale list outlasted
+  the first two-minute wait, so it is now ten.
 - **ETags vary per backend for identical content**, so they cannot be used to time polls.
 - **No seat counts.** The public API reports open or closed only.
 - **Spring 2027 (`12027`) catalogs were live by 21 Oct 2026**, alongside Winter 2027.
