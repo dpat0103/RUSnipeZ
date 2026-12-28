@@ -145,11 +145,12 @@ original bot kept one "last opened" file with no term in it, so each new term qu
 course's history into another's: 3,059 of its Spring 2025 indexes turned up in Fall 2026 on
 different courses. I did not carry that data forward, and history is now kept per term.
 
-**An alert has to arrive once.** A crash at the wrong moment should not lose a message, and a
-retry should not send it twice. The opening and its pending alerts are saved together in one
-database transaction, and the database refuses a second alert for the same person and opening.
-If the seat closes before a retry, the alert is dropped, and messages already sent are edited
-to say the seat is gone.
+**An alert should not get lost.** The opening and its pending alerts are saved together in one
+database transaction, so a crash cannot keep one and drop the other, and the database refuses a
+second alert record for the same person and opening. The trade-off: a crash at exactly the wrong
+moment, after Discord accepts a message but before that is written down, sends it again. If the
+seat closes before a retry, the alert is dropped, and messages already sent are edited to say
+the seat is gone.
 
 **It had to run for almost nothing.** Everything fits on a free-tier VM, with a budget switch
 that stops the machine before costs add up, a cap on outbound traffic, self-restarting jobs,
