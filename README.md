@@ -77,16 +77,13 @@ The short version, from a full class to a message on your phone:
 
 ```mermaid
 flowchart TD
-    A["You tell the bot which section you want"] --> B["Every 30 seconds, RU SnipeZ asks Rutgers<br/>which sections are open"]
-    B --> C{"Is a section open now<br/>that was full a moment ago?"}
-    C -- "No" --> B
-    C -- "Yes" --> D{"Did thousands of sections<br/>change all at once?"}
-    D -- "Yes, that looks like a glitch" --> E["Wait and see<br/>before believing it"]
-    E -- "It went away" --> B
-    E -- "Still true 10 minutes later" --> F
-    D -- "No" --> F["Save the opening and<br/>line up everyone watching"]
-    F --> G["Send each of them a Discord DM"]
-    G --> H["You press Register<br/>and sign in to WebReg"]
+    A["<b>1. You ask</b><br/>Tell the Discord bot which section you want"]
+    B["<b>2. It watches</b><br/>Every 30 seconds it asks Rutgers which sections are open"]
+    C["<b>3. It notices</b><br/>Your section was full a moment ago, and now it is open"]
+    D["<b>4. It double-checks</b><br/>If thousands of sections change at once, it waits to see if that is real"]
+    E["<b>5. It tells you</b><br/>Everyone watching that section gets a Discord DM"]
+    F["<b>6. You register</b><br/>Press the button and sign in to WebReg yourself"]
+    A --> B --> C --> D --> E --> F
 ```
 
 Two ideas carry most of it. **One check serves everyone:** Rutgers publishes all open sections
