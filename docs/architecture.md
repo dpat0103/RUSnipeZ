@@ -98,6 +98,7 @@ flowchart TB
                 client["SnipeBot<br/>slash commands, alert buttons"]
                 dispatcher["Dispatcher<br/>LISTEN alerts"]
                 live["LiveChannels<br/>#live-openings, #status, #admin-log"]
+                closed["ClosedAlerts<br/>edits sent DMs"]
             end
         end
     end
@@ -113,6 +114,8 @@ flowchart TB
     dispatcher -- "lease + record" --> db
     client -- "watches" --> db
     live -- "new openings, stats" --> db
+    closed -- "sent alerts, seat closed" --> db
+    closed --> discord
     api -- "read only" --> db
     dispatcher -- "DM / private thread" --> discord
     client <--> discord
@@ -125,7 +128,7 @@ flowchart TB
 The main flow. An opening and its alerts are written in **one transaction**, so either
 both exist or neither does. PostgreSQL delivers the `NOTIFY` only on commit, so the
 dispatcher never wakes up for alerts it can't see yet. The median time from the check to
-the DM is about a second.
+the DM is about two seconds.
 
 ```mermaid
 sequenceDiagram
@@ -189,8 +192,9 @@ stateDiagram-v2
     Holding --> Holding: mass change, under 10 min → hold
     Holding --> Normal: mass change lasts 10 min → apply
     Holding --> Normal: list recovers → apply,<br/>remember held snapshots as stale
-    Normal --> Holding: known stale snapshot → hold
-    Holding --> Normal: that snapshot served for 1 h → apply
+    Normal --> Refusing: known stale snapshot → hold
+    Refusing --> Refusing: served under 1 h → hold
+    Refusing --> Normal: list recovers, or served for 1 h → apply
 ```
 
 The first poll of a term (empty stored set) is always applied as a baseline and queues no
@@ -199,8 +203,8 @@ alerts: those sections were open before tracking began.
 ## 6. An alert's life
 
 `alerts` is an outbox table. The unique `(watch_id, opening_id)` key means each watcher
-is alerted once per opening, across restarts and retries. A lease means a crash mid-send
-causes a resend, never a lost alert ([`services/alerts.py`](../src/rusnipez/services/alerts.py)).
+has one alert row per opening, across restarts and retries. Delivery is at least once: a
+lease means a crash mid-send causes a resend rather than a lost alert ([`services/alerts.py`](../src/rusnipez/services/alerts.py)).
 
 ```mermaid
 stateDiagram-v2
@@ -211,6 +215,7 @@ stateDiagram-v2
     leased --> pending: retry (rate limit, outage)<br/>backoff 30 s → 8 min
     leased --> failed: refused, no identity,<br/>or 6 attempts
     pending --> failed: watch removed (prune_loop)
+    pending --> failed: seat closed before send
     sent --> acted: Snooze 1h · Stop watching · I got in
     sent --> [*]
     failed --> [*]
@@ -224,7 +229,8 @@ pushed into the future. A refused delivery (closed DMs and no usable thread) set
 ## 7. `/snipe`
 
 Every watch goes through [`services/watches.py`](../src/rusnipez/services/watches.py), so
-the limits are the same for any entry point. Locking the user's row keeps two commands
+the limits are the same for any entry point. A person's first watch also sends a short hello
+DM, and the reply warns them if their DMs are closed. Locking the user's row keeps two commands
 sent at the same moment from both getting under the 15-watch limit.
 
 ```mermaid

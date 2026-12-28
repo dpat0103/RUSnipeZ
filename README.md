@@ -42,7 +42,7 @@ It is free, and all you need is Discord.
 3. **Type `/snipe`** and enter the index, or start typing the course name and pick from the list.
 4. **Wait for the DM.** When the seat opens, press **Register** and sign in to WebReg as usual.
 
-Your first `/snipe` sends a short hello message, so you learn right away if your DMs are
+Discord accounts need to be at least 7 days old. Your first `/snipe` sends a short hello message, so you learn right away if your DMs are
 closed rather than when a seat opens.
 
 | Command | What it does |
@@ -85,7 +85,7 @@ flowchart TD
     A["<b>1. You ask</b><br/>Tell the Discord bot which section you want"]
     B["<b>2. It watches</b><br/>Every 30 seconds it asks Rutgers which sections are open"]
     C["<b>3. It notices</b><br/>Your section was full a moment ago, and now it is open"]
-    D["<b>4. It double-checks</b><br/>If thousands of sections change at once, it waits to see if that is real"]
+    D["<b>4. It double-checks</b><br/>If unusually many sections change at once, it waits to see if that is real"]
     E["<b>5. It tells you</b><br/>Everyone watching that section gets a Discord DM"]
     F["<b>6. You register</b><br/>Press the button and sign in to WebReg yourself"]
     A --> B --> C --> D --> E --> F
@@ -131,9 +131,8 @@ itself.
 
 **Getting that guard right took three fixes.**
 
-- The guard first waited two minutes. On 20 November and 5 December a bad list lasted about
-  three, and roughly 3,700 false closings and reopenings were recorded. I removed them from
-  the history and raised the wait to ten minutes.
+- The guard first waited two minutes. On 20 November and 5 December a bad list lasted about three, and each time roughly 3,700 false closings and reopenings were recorded. I
+  removed them from the history and raised the wait to ten minutes.
 - In mid-December, Winter term had so few open sections that its bad lists were too small to
   trigger the guard at all, faking around 1,700 openings a day. The threshold dropped from 50
   changes to 10. Nobody was watching a Winter section, so no false alerts went out.
@@ -152,7 +151,7 @@ moment, after Discord accepts a message but before that is written down, sends i
 seat closes before a retry, the alert is dropped, and messages already sent are edited to say
 the seat is gone.
 
-**It had to run for almost nothing.** Everything fits on a free-tier VM, with a budget switch
+**It had to run for almost nothing.** The service fits on a free-tier VM, with a budget switch
 that stops the machine before costs add up, a cap on outbound traffic, self-restarting jobs,
 an outside health check that emails me, and nightly backups.
 
@@ -170,7 +169,7 @@ The original is kept in [`legacy/v1/`](legacy/v1/), flaws included. The
 [changelog](CHANGELOG.md) has every release.
 
 **Where it stands, 27 December 2026:** about 16,000 sections tracked across Rutgers' campuses,
-and about 18,500 openings recorded since 22 October. Just under a third of Spring 2027
+and about 18,500 openings recorded since late October. Just under a third of Spring 2027
 openings were gone within five minutes. Live figures are on
 [Insights](https://rusnipez.com/insights).
 
