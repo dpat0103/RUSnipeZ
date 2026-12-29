@@ -145,8 +145,8 @@ sends the alerts, and [rusnipez.com](https://rusnipez.com) shows the same feed t
 ## Stack and commands
 
 The service is Python 3.12 (FastAPI, discord.py, SQLAlchemy, PostgreSQL 17). The website in
-`web/` is React 19 and TypeScript, built with Vite. Setup is under "Run it locally" in
-`README.md`. On macOS and Linux, use `.venv/bin/` instead of `.venv/Scripts/`.
+`web/` is React 19 and TypeScript, built with Vite. Setup is in
+`docs/development.md`. On macOS and Linux, use `.venv/bin/` instead of `.venv/Scripts/`.
 
 ```bash
 docker compose up -d db                        # the tests need PostgreSQL

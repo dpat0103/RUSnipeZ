@@ -1,148 +1,109 @@
 <div align="center">
-  <img src="RU_snipeZ_logo.png" alt="RU SnipeZ" width="150" />
+  <img src="RU_snipeZ_logo.png" alt="RU SnipeZ" width="140" />
   <h1>RU SnipeZ</h1>
-  <p><strong>Open-seat alerts for Rutgers course registration.</strong><br>
-  A Discord bot for students, and a live website that shows the same feed to everyone else.</p>
+  <p><strong>Your class is full. Get a Discord message the moment a seat opens.</strong></p>
   <p>
-    <a href="https://github.com/dpat0103/RUSnipeZ/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/dpat0103/RUSnipeZ/actions/workflows/ci.yml/badge.svg"></a>
-    <img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white">
-    <img alt="license" src="https://img.shields.io/badge/license-MIT-blue">
+    <a href="https://rusnipez.com"><strong>rusnipez.com</strong></a> ·
+    <a href="https://discord.gg/7cuCT2jJR6"><strong>Join the Discord</strong></a> ·
+    <a href="#how-it-works">How it works</a>
   </p>
 </div>
 
----
-
-> **Live.** Join the [Discord server](https://discord.gg/7cuCT2jJR6) to get alerts, or browse
-> the live feed and seat history at [rusnipez.com](https://rusnipez.com).
-> Background and decisions are in the [v3 plan](docs/v3-plan.md).
-> Deploying and fixing it: the [operations runbook](docs/runbook.md).
+<a href="https://rusnipez.com"><img src="docs/images/live.png" alt="The RU SnipeZ home page: Snipe your seat, with course search, a live feed of openings and a Discord alert on a phone"></a>
 
 ## The problem
 
-Popular Rutgers sections fill in the first hours of registration, and most have no waitlist.
-When a student drops, the seat goes to whoever refreshes WebReg first. RU SnipeZ does the
-refreshing and tells you when to act.
+If you've registered at Rutgers, you know the feeling. The section you need says closed, and
+the rest of your schedule depends on it.
 
-It started as a Discord bot that shipped to a real student community: `/snipe 10052` to watch
-an index, a DM with a **Register** button when it opened. v3 rebuilds it around one always-on
-service; the original is archived in [`legacy/v1/`](legacy/v1/).
+Closed isn't final, though. People drop and swap all term. Catching one of those seats is the
+hard part:
 
-<p align="center">
-  <img src="docs/screenshots/snipe_command.png" width="49%" alt="Setting a watch with /snipe">
-  <img src="docs/screenshots/sample_noti.png" width="49%" alt="The alert when a seat opens">
-</p>
+- **Nothing tells you.** A seat frees up and WebReg stays quiet.
+- **Seats go fast.** About 3 in 10 openings for Spring 2027 were gone within five minutes.
+- **It happens at any hour.** Openings have shown up in 145 of the 168 hours in a week,
+  including while you're in class or asleep.
+- **Refreshing doesn't scale.** Nobody can check the same index every few seconds for weeks.
+
+## What RU SnipeZ does
+
+You pick the section. RU SnipeZ checks Rutgers every 30 seconds and messages you when a seat
+opens, with a button that takes you to WebReg with the index already filled in. It's free, it
+never asks for your NetID or password, and it never registers for you.
+
+It started in 2023 as a small Discord bot for a student community. Today it follows about
+16,000 sections across New Brunswick, Newark, Camden and off-campus locations, and it has
+recorded more than 18,000 openings since October 2026.
 
 ## How it works
 
-```
-                ┌──────────── rusnipez service (one Python process) ─────────────┐
- courses.json ─►│ catalog sync (6h) ──► catalogs + sections                       │
- openSections ─►│ poller (30s) ─► diff ─► change guard ─► openings + alerts       │
-                │ dispatcher (LISTEN alerts) ──────────────► Discord DMs          │
-                │ Discord bot: slash commands, buttons, live channels             │
-                │ FastAPI read API: /api/v1/...                                   │
-                └─────────────────────────────────────────────────────────────────┘
-                              ▲                                ▲
-                  React website (live feed, search)    Discord server
-```
+Every step, and everything RU SnipeZ checks before it messages you:
 
-- **One shared check.** Rutgers publishes every open section index in one response, cached for
-  30 seconds. The service fetches it once per term every 30 seconds for all users, which is as
-  fresh as the data gets.
-- **Openings are a set difference.** A section that appears when it was missing from the
-  previous check is an opening. A section that stays open is not news, so there is no cooldown
-  and no duplicate alert.
-- **A guard against bad upstream data.** Rutgers' endpoint is load-balanced, and one backend
-  sometimes serves a frozen, out-of-date list: on 21 Oct 2026 it dropped 4,308 sections and
-  added 19 stale ones, twice, 15 minutes apart. Any check that changes many sections at once is
-  held until it lasts ten minutes; if the list recovers first, nothing is recorded and that
-  exact snapshot is remembered and refused unless it is later served for a full hour.
-- **Honest history.** Each opening is stored with the window it happened in (previous check to
-  this check), so times are accurate to about 30 seconds and the API marks anything less
-  certain. Sections already open when tracking began never count as openings.
-- **Restart-safe.** The open set lives in the database, so a restart resumes where it left off.
-- **Alerts that are never lost or doubled.** The poll that records an opening also queues one
-  alert per watcher, in the same transaction, then sends a PostgreSQL `NOTIFY`. A dispatcher
-  wakes on it, leases the alerts and sends the DMs, retrying with backoff; a unique (watch,
-  opening) key means nobody is alerted twice. Median time from the check that saw the seat
-  open to the DM is about a second.
-- **A bot with guardrails.** `/snipe` (with autocomplete), `/check`, `/remove`, `/clear`,
-  `/lastopen` and `/course`; 15 watches per person per term, enforced under concurrent
-  commands; alerts fall back to a private thread when DMs are closed. The bot works in one
-  server only, and that server's channels are applied from code (`rusnipez discord-setup`).
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/images/flow-mobile.png">
+  <img src="docs/images/flow.png" alt="Six steps. 1: you pick a section with /snipe. 2: RU SnipeZ asks Rutgers which sections are open every 30 seconds, for all campuses. 3: a section that was full and is now open counts as an opening. 4: a sudden flood of changes is held for 10 minutes in case Rutgers sent an old list. 5: everyone watching gets a Discord DM, longest waiting first, with a private thread if DMs are closed. 6: you register on WebReg yourself, and the message updates if the seat closes.">
+</picture>
 
-## What it never does
+The [How it works page](https://rusnipez.com/how-it-works) covers the same ground on the site.
 
-RU SnipeZ never asks for a NetID and never registers for anyone. Alerts link to WebReg with the
-index filled in, and the student signs in through CAS themselves.
+## What you get
 
-## Stack
+### Alerts in Discord
 
-| Layer | Choice |
-|---|---|
-| Service | Python 3.12, asyncio, FastAPI, httpx, discord.py |
-| Data | PostgreSQL 17, SQLAlchemy 2 (async), Alembic |
-| Website | React 19, TypeScript, Vite, TanStack Query, React Router |
-| Tests | pytest against real PostgreSQL; Vitest and Testing Library |
-| Delivery | Docker Compose, GitHub Actions, Vercel for the website |
+<p align="center">
+  <img src="docs/images/discord.png" width="600" alt="Three messages from the bot: now watching a section, your snipe list, and a seat open alert with Register, Snooze 1h, Stop watching and I got in buttons">
+</p>
 
-```
-src/rusnipez/
-  core/       pure detection logic: set difference, change guard
-  soc/        Rutgers API client, payload normalizer, term codes
-  catalog/    catalog payload builder
-  services/   poller, catalog sync, watches, alert outbox, read queries, workers
-  bot/        Discord client, commands, alert delivery, server layout
-  db/         models and migrations
-  api/        FastAPI app, routes, response schemas
-web/          React website
-legacy/v1/    the original Discord bot, for reference
-```
+The bot can also tell you how often a section opens (`/lastopen`) and list a course's sections
+with live status (`/course`).
 
-## Run it locally
+### History for every section
 
-Requires Docker, Python 3.12 and Node 24, or 22.12 and later 22.x.
+Not sure a section is worth waiting on? [Search](https://rusnipez.com/search) shows how often
+it has opened, how long the seat usually lasts and what time of day it tends to happen.
 
-```bash
-docker compose up -d db
-python -m venv .venv
-.venv/Scripts/pip install -e ".[dev]"   # .venv/bin/pip on macOS and Linux
-.venv/Scripts/rusnipez migrate
-.venv/Scripts/rusnipez serve
-```
+<p align="center">
+  <img src="docs/images/section-history.png" width="820" alt="A closed section on the website, showing 12 openings in 30 days, a typical open time of 52 minutes and a chart of when it opens">
+</p>
 
-The service fetches catalogs and starts polling immediately. API docs are at
-<http://127.0.0.1:8000/api/docs>. In a second terminal:
+### The bigger picture
 
-```bash
-npm --prefix web install
-npm --prefix web run dev
-```
+[Insights](https://rusnipez.com/insights) shows when seats open across Rutgers, how long they
+last and which classes people fight over.
 
-Open <http://localhost:5173>. To run the service in a container instead, use
-`docker compose up -d --build`.
+<p align="center">
+  <img src="docs/images/insights.png" width="820" alt="The Insights page for Spring 2027: openings today, median open time, share gone within 5 minutes and openings by day">
+</p>
 
-The active terms are one setting, `RUSNIPEZ_ACTIVE_TERMS` (default `12027,02027`: Spring and
-Winter 2027). The bot starts only when `RUSNIPEZ_DISCORD_TOKEN` and the server ID are set;
-without them the service runs as before. See [`.env.example`](.env.example) and
-[`settings.py`](src/rusnipez/settings.py).
+## Built so you can trust the alert
 
-## Tests
+An alert is only useful if the seat is real, and Rutgers' data has some quirks:
 
-The live page's [metric definitions](docs/live-metrics.md) describe semester scoping,
-counting windows, timing precision and deployment order.
+- **Old lists.** Rutgers sometimes serves an outdated list of open sections, where thousands
+  seem to close and reopen at once. RU SnipeZ holds a change like that until it proves itself.
+- **Recycled index numbers.** The same five digits can mean a different class next term, so
+  history is kept term by term.
+- **Crashes.** An opening and its alerts are saved together, so a restart can't keep one and
+  lose the other.
 
-```bash
-.venv/Scripts/pytest -q                        # needs `docker compose up -d db`
-.venv/Scripts/ruff check src tests && .venv/Scripts/ruff format --check src tests
-npm --prefix web run lint && npm --prefix web run typecheck && npm --prefix web test
-```
+## Get started
 
-CI runs all of it, plus a migration drift check and a Docker build, on every push and pull
-request. To run the ruff checks before each commit, install the hooks once with
-`uvx pre-commit install --allow-missing-config`; the flag keeps branches that predate the
-config committable.
+1. **[Join the Discord](https://discord.gg/7cuCT2jJR6).** Your account needs to be at least 7
+   days old.
+2. **Type `/snipe`** with your section's index, or start typing the course name. You can watch
+   up to 15 sections a term.
+3. **Keep DMs from the server on,** and register when the message lands.
 
-## License
+## Under the hood
 
-[MIT](LICENSE)
+Python, FastAPI, discord.py and PostgreSQL on the back end, React and TypeScript on the front.
+
+[Architecture](docs/architecture.md) ·
+[Run it locally](docs/development.md) ·
+[Changelog](CHANGELOG.md) ·
+[Original 2023 bot](legacy/v1/)
+
+---
+
+<sub>[MIT license](LICENSE). RU SnipeZ is a student project and is not affiliated with Rutgers
+University.</sub>
