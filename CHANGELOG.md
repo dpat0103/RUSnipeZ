@@ -9,6 +9,8 @@ add features. Each version is also a GitHub release with the same notes.
 
 ### Added
 
+- How it works shows the whole alert journey as one visual flow, from picking a section to
+  registering, with everything RU SnipeZ checks at each step. (#210)
 - Alerts say how long seats in that section usually last, when there are at least three
   timed closures from the past 30 days. (#171)
 - Links to rusnipez.com show a preview card with a title, description and image when shared in
