@@ -44,6 +44,8 @@ Every step, and everything RU SnipeZ checks before it messages you:
   <img src="docs/images/flow.png" alt="Six steps. 1: you pick a section with /snipe. 2: RU SnipeZ asks Rutgers which sections are open every 30 seconds, for all campuses. 3: a section that was full and is now open counts as an opening. 4: a sudden flood of changes is held for 10 minutes in case Rutgers sent an old list. 5: everyone watching gets a Discord DM, longest waiting first, with a private thread if DMs are closed. 6: you register on WebReg yourself, and the message updates if the seat closes.">
 </picture>
 
+The [How it works page](https://rusnipez.com/how-it-works) covers the same ground on the site.
+
 ## What you get
 
 ### Alerts in Discord
@@ -52,8 +54,8 @@ Every step, and everything RU SnipeZ checks before it messages you:
   <img src="docs/images/discord.png" width="600" alt="Three messages from the bot: now watching a section, your snipe list, and a seat open alert with Register, Snooze 1h, Stop watching and I got in buttons">
 </p>
 
-The bot can also tell you how often a section opens (`/lastopen`) and show every section of a
-course with live status (`/course`).
+The bot can also tell you how often a section opens (`/lastopen`) and list a course's sections
+with live status (`/course`).
 
 ### History for every section
 
