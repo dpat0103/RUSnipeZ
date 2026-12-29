@@ -5,6 +5,7 @@ import type { Meta } from "../../api/types";
 import { DiscordCta } from "../../components/DiscordCta";
 import { Glossary } from "../../components/Glossary";
 import { WeekHeatmap } from "../../components/InsightCharts";
+import { Journey } from "../../components/Journey";
 import { DISCORD_INVITE } from "../../lib/config";
 import { duration, formatCount, formatPercent, nameCase, plural } from "../../lib/format";
 import { useTerm } from "../../lib/hooks";
@@ -92,38 +93,8 @@ export function Overview({ meta }: { meta: Meta }) {
         </aside>
       ) : null}
 
-      <h2>From an open seat to your DM</h2>
-      <ol className="flow">
-        <li>
-          <strong>Check</strong>
-          <span>
-            Every {pollSeconds} seconds, RU SnipeZ asks Rutgers which sections are open. One request per
-            term covers every campus and every student.
-          </span>
-        </li>
-        <li>
-          <strong>Spot</strong>
-          <span>
-            A section that was full on the last check and open on this one just opened. One opening means
-            one alert, however long the seat stays open.
-          </span>
-        </li>
-        <li>
-          <strong>Double-check</strong>
-          <span>
-            Several times an hour Rutgers serves an outdated list. A change to thousands of sections at
-            once waits {duration(rules.changeGuardSeconds)} before it counts, so it never becomes a false
-            alert.
-          </span>
-        </li>
-        <li>
-          <strong>Alert</strong>
-          <span>
-            Everyone watching gets a DM with a Register link that has the index filled in. You sign in to
-            WebReg yourself.
-          </span>
-        </li>
-      </ol>
+      <h2>From a full section to your seat</h2>
+      <Journey config={meta} />
 
       <h2>Three ways to use it</h2>
       <div className="cards ways">

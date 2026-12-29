@@ -373,6 +373,14 @@ describe("how it works page", () => {
     expect(screen.getByText(/up to 15 sections a term/)).toBeInTheDocument();
   });
 
+  it("walks through the alert journey with the service's own limits", async () => {
+    renderAt("/how-it-works");
+    const journey = await screen.findByRole("figure", { name: "From a full section to your seat" });
+    expect(within(journey).getAllByRole("heading", { level: 3 })).toHaveLength(6);
+    expect(journey).toHaveTextContent("Up to 15 sections per term");
+    expect(journey).toHaveTextContent("Held for 10 min");
+  });
+
   it("tells where RU SnipeZ came from, then and now", async () => {
     renderAt("/how-it-works");
     expect(await screen.findByRole("heading", { name: "How it started" })).toBeInTheDocument();
