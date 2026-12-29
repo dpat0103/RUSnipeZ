@@ -110,7 +110,7 @@ export function Journey({ config: { pollSeconds, rules } }: { config: Config }) 
           considers={[
             `Up to ${rules.watchLimit} sections per term`,
             `Discord accounts must be ${rules.minAccountAgeDays}+ days old`,
-            "A hello message right away, so closed DMs show up early",
+            "Your first snipe sends a hello, so closed DMs show up early",
             "Ask about a section that is already open and it tells you",
           ]}
         />
@@ -140,7 +140,7 @@ export function Journey({ config: { pollSeconds, rules } }: { config: Config }) 
           who="RU SnipeZ"
           tone="bot"
           title="It catches the moment a seat opens"
-          text="Full on the last check and open on this one means someone just dropped."
+          text="Full on the last check and open on this one means a seat just freed up."
           visual={
             <>
               <Chip tone="closed">Last check: full</Chip>
@@ -197,12 +197,12 @@ export function Journey({ config: { pollSeconds, rules } }: { config: Config }) 
           }
           considers={[
             "Longest-waiting students are sent first",
-            "DMs closed: it uses a private thread instead",
+            "DMs closed: it posts in a private thread, without a phone ping",
             "Discord hiccup: it retries",
             "Seat gone before sending: no message",
             "Snoozed, or you left the server: it stays quiet",
             "Flags sections that need a special permission number",
-            "Says how long seats there usually last",
+            "With enough history, says how long seats there last",
           ]}
         />
         <Step
